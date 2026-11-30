@@ -4,7 +4,7 @@
 
 本项目旨在做一个适配多领域的具备故障处理与步骤追溯功能的工作流引擎（agent）：LLM 思考并选择，组合工具，输出结构性分步计划，引擎负责校验、按 DAG 执行、持久化步骤状态、处理故障，并记录可追踪/可回放的数据。本项目以动漫检索场景为主要示例。
 
-**当前状态（2026-11-26）：** P0 的 LLM 接入已完成。已完成依赖与配置、MySQL 数据导入与校验、11 张表（5 张动漫 + 6 张编排）、`PlanSpec` / `StepSpec`、G1 LLM 冒烟测试、`PlanParser` / `PlanValidator`（L0–L3）、`ScriptedPlanner`、`Tool` / `ToolRegistry`、最小顺序执行器、`$sN` 引用解析，以及 `LlmClient` / `LlmPlanner` / `LlmConfiguration`。尚未实现 8 个真实工具、DAG、持久化仓库和 Web API。
+**当前状态（2026-11-26）：** P0 的 LLM 接入已完成。已完成依赖与配置、MySQL 数据导入与校验、11 张表（5 张动漫 + 6 张编排）、`PlanSpec` / `StepSpec`、G1 LLM 冒烟测试、`PlanParser` / `PlanValidator`（L0–L3）、`ScriptedPlanner`、`Tool` / `ToolRegistry`、最小顺序执行器、`$sN` 引用解析、`LlmClient` / `LlmPlanner` / `LlmConfiguration`，以及 `ToolInvoker`。尚未实现 8 个真实工具、DAG、持久化仓库和 Web API。
 
 ### 当前进度
 
@@ -22,6 +22,7 @@
 | `$sN` 引用解析接入执行器 | ✅ 2026-11-25 |
 | `LlmClient` / `SpringAiLlmClient` 传输层 | ✅ 2026-11-26 |
 | `LlmPlanner` / 真实规划器冒烟 | ✅ 2026-11-26 |
+| `ToolInvoker` 工具调用器（超时/异常/耗时） | ✅ 2026-11-30 |
 | 8 个工具、DAG、持久化、评测、Web | ⏳ |
 
 ## 技术栈
@@ -48,12 +49,12 @@ src/main/java/com/kl/agent/
   plan/                 PlanSpec / StepSpec / PlanParser / PlanValidator
   llm/                  Planner / ScriptedPlanner / LlmClient / LlmPlanner / PlanPromptBuilder
   config/               LlmConfiguration
-  tool/                 Tool / ToolRegistry / ToolCatalog / ToolSchema
+  tool/                 Tool / ToolRegistry / ToolCatalog / ToolSchema / ToolInvoker / ToolResult
   engine/               SequentialExecutor / ReferenceResolver / StepResult / ExecutionResult
 src/test/java/com/kl/agent/
   plan/                 解析与校验测试
   llm/                 传输层、规划层、真实 LLM 冒烟测试
-  tool/                 工具注册表测试、Fake 工具
+  tool/                 工具注册表、ToolInvoker 测试、Fake 工具
   engine/               顺序执行器测试
 src/test/resources/
   plans/                8 个合法 + 12 个非法计划夹具
