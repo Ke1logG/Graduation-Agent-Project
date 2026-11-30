@@ -60,7 +60,7 @@ public final class SpringAiLlmClient implements LlmClient {
         ChatResponseMetadata metadata = response.getMetadata();
         Usage usage = metadata == null ? null : metadata.getUsage();
 
-        //封装为自己的相应后返回
+        //封装为自己的响应后返回
         return new LlmResponse(
                 text,
                 metadata == null ? null : metadata.getModel(),
