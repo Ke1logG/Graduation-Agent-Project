@@ -59,7 +59,7 @@ class ToolInvokerTest {
     }
 
     /**
-     * 测试4：单次调用可以覆盖默认超时
+     * 测试4：单次调用可以覆盖默认超时（工具调用超时时间短于默认超时时间）
      */
     @Test
     void allowsPerCallTimeoutOverride() {
