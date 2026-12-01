@@ -1,5 +1,6 @@
 package com.kl.agent.engine;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -9,7 +10,9 @@ import java.util.Objects;
 import com.kl.agent.plan.PlanSpec;
 import com.kl.agent.plan.StepSpec;
 import com.kl.agent.tool.Tool;
+import com.kl.agent.tool.ToolInvoker;
 import com.kl.agent.tool.ToolRegistry;
+import com.kl.agent.tool.ToolResult;
 
 /**
  * 最小顺序执行器。
@@ -20,17 +23,34 @@ import com.kl.agent.tool.ToolRegistry;
 public final class SequentialExecutor {
 
     /**
+     * 默认单次工具调用超时时间；后续由配置或工具定义覆盖。
+     */
+    private static final Duration DEFAULT_TOOL_TIMEOUT = Duration.ofSeconds(30);
+
+    /**
      * 注入工具表
      */
     private final ToolRegistry toolRegistry;
+
+    /**
+     * 统一负责超时、异常包装和耗时统计。
+     */
+    private final ToolInvoker toolInvoker;
 
     /**
      * 参数引用解析器，无状态，可复用。
      */
     private final ReferenceResolver referenceResolver = new ReferenceResolver();
 
+    //构造方法1：只用传toolRegistry，自动用默认的超时时间
     public SequentialExecutor(ToolRegistry toolRegistry) {
+        this(toolRegistry, new ToolInvoker(DEFAULT_TOOL_TIMEOUT));
+    }
+
+    //构造方法2：传toolRegistry和toolInvoker，自定义超时时间等细节并判空
+    public SequentialExecutor(ToolRegistry toolRegistry, ToolInvoker toolInvoker) {
         this.toolRegistry = Objects.requireNonNull(toolRegistry, "toolRegistry");
+        this.toolInvoker = Objects.requireNonNull(toolInvoker, "toolInvoker");
     }
 
     /**
@@ -52,12 +72,20 @@ public final class SequentialExecutor {
                         .orElseThrow(() -> new IllegalArgumentException(
                                 "工具不存在: " + step.tool()));
 
-                //先把 $sN.xxx 引用解析成前置步骤输出，再调用工具
+                //先把 $sN.xxx 引用解析成前置步骤输出，再通过统一调用器执行
                 Map<String, Object> args =
                         referenceResolver.resolveArgs(step.args(), outputs);
-                Object output = tool.execute(args);
+                //用toolInvoker拿到工具执行情况
+                ToolResult toolResult = toolInvoker.invoke(tool, args);
+                //工具执行中出错直接fail-fast
+                if (!toolResult.success()) {
+                    String message = toolResult.errorMessage();
+                    stepResults.add(StepResult.failure(step.id(), message));
+                    return ExecutionResult.failure(stepResults, outputs, message);
+                }
 
-                //记录单步计划结果
+                //成功则记录单步计划结果
+                Object output = toolResult.output();
                 outputs.put(step.id(), output);
                 stepResults.add(StepResult.success(step.id(), output));
             //发现异常，记录异常信息并整体失败
