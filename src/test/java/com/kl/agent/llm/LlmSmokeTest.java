@@ -16,7 +16,7 @@ import com.kl.agent.plan.PlanSpec;
 import com.kl.agent.plan.PlanValidator;
 import com.kl.agent.plan.StepSpec;
 import com.kl.agent.plan.ValidationResult;
-import com.kl.agent.tool.TestToolCatalog;
+import com.kl.agent.tool.ToolCatalog;
 
 /**
  * 真实 LLM 冒烟测试：走生产链路
@@ -43,10 +43,13 @@ class LlmSmokeTest {
     @Autowired
     private PlanParser planParser;
 
+    @Autowired
+    private ToolCatalog toolCatalog;
+
     @Test
     void returnsValidPlan() throws Exception {
         RecordingLlmClient recording = new RecordingLlmClient(llmClient);
-        PlanSpec plan = new LlmPlanner(recording, planParser).plan(USER_PROMPT);
+        PlanSpec plan = new LlmPlanner(recording, planParser, toolCatalog).plan(USER_PROMPT);
 
         LlmResponse response = Objects.requireNonNull(
                 recording.lastResponse(), "LLM 没有返回响应");
@@ -62,7 +65,7 @@ class LlmSmokeTest {
             assertThat(step.dependsOn()).isNotNull();
         }
 
-        ValidationResult validation = new PlanValidator(new TestToolCatalog()).validate(plan);
+        ValidationResult validation = new PlanValidator(toolCatalog).validate(plan);
         assertThat(validation.errors())
                 .as("plan validation errors: %s", validation.errors())
                 .isEmpty();

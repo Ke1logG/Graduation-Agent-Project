@@ -9,6 +9,8 @@ import com.kl.agent.llm.LlmClient;
 import com.kl.agent.llm.LlmPlanner;
 import com.kl.agent.llm.SpringAiLlmClient;
 import com.kl.agent.plan.PlanParser;
+import com.kl.agent.tool.DefaultToolCatalog;
+import com.kl.agent.tool.ToolCatalog;
 
 /**
  * LLM 相关 Bean 的装配。
@@ -44,10 +46,19 @@ public class LlmConfiguration {
     }
 
     /**
+     * 工具目录：提示词和校验器共享同一份工具定义。
+     */
+    @Bean
+    public ToolCatalog toolCatalog() {
+        return new DefaultToolCatalog();
+    }
+
+    /**
      * 真实规划器：当前消费方只有冒烟测试，后续由运行服务注入。
      */
     @Bean
-    public LlmPlanner llmPlanner(LlmClient llmClient, PlanParser planParser) {
-        return new LlmPlanner(llmClient, planParser);
+    public LlmPlanner llmPlanner(LlmClient llmClient, PlanParser planParser,
+                                 ToolCatalog toolCatalog) {
+        return new LlmPlanner(llmClient, planParser, toolCatalog);
     }
 }

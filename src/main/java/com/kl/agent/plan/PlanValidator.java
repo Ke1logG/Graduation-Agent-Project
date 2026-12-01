@@ -113,7 +113,7 @@ public final class PlanValidator {
         }
 
         //校验工具表中存在需要的工具，没找到工具就提前返回（Optional类型表示可能返回值，也可能返回null）
-        Optional<ToolSchema> maybeSchema = toolCatalog.find(step.tool());
+        Optional<ToolSchema> maybeSchema = toolCatalog.findSchema(step.tool());
         if (maybeSchema.isEmpty()) {
             add(errors, PlanErrorCode.UNKNOWN_TOOL, step.id(),
                     "未注册的工具: " + step.tool());

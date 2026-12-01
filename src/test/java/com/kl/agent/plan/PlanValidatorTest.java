@@ -1,6 +1,6 @@
 package com.kl.agent.plan;
 
-import com.kl.agent.tool.TestToolCatalog;
+import com.kl.agent.tool.DefaultToolCatalog;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.ObjectMapper;
 
@@ -47,7 +47,7 @@ class PlanValidatorTest {
     );
 
     private final PlanParser parser = new PlanParser(new ObjectMapper());
-    private final PlanValidator validator = new PlanValidator(new TestToolCatalog());
+    private final PlanValidator validator = new PlanValidator(new DefaultToolCatalog());
 
     /** 8 个合法夹具逐一解析并校验，结果必须零错误。 */
     @Test

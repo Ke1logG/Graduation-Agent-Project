@@ -11,6 +11,7 @@ import tools.jackson.databind.ObjectMapper;
 import com.kl.agent.plan.PlanParseException;
 import com.kl.agent.plan.PlanParser;
 import com.kl.agent.plan.PlanSpec;
+import com.kl.agent.tool.DefaultToolCatalog;
 
 class LlmPlannerTest {
 
@@ -22,7 +23,7 @@ class LlmPlannerTest {
     @Test
     void plansFromLlmText() {
         FakeLlmClient client = new FakeLlmClient(read("recordings/g1-plan-response.json"));
-        LlmPlanner planner = new LlmPlanner(client, parser);
+        LlmPlanner planner = new LlmPlanner(client, parser, new DefaultToolCatalog());
 
         PlanSpec plan = planner.plan("Find the score of Sousou no Frieren");
 
@@ -38,7 +39,7 @@ class LlmPlannerTest {
     @Test
     void sendsGoalAndToolContract() {
         FakeLlmClient client = new FakeLlmClient(read("recordings/g1-plan-response.json"));
-        LlmPlanner planner = new LlmPlanner(client, parser);
+        LlmPlanner planner = new LlmPlanner(client, parser, new DefaultToolCatalog());
         String goal = "找一下《葬送的芙莉莲》的评分";
 
         planner.plan(goal);
@@ -57,7 +58,7 @@ class LlmPlannerTest {
     @Test
     void rejectsBlankGoalWithoutCallingClient() {
         FakeLlmClient client = new FakeLlmClient(read("recordings/g1-plan-response.json"));
-        LlmPlanner planner = new LlmPlanner(client, parser);
+        LlmPlanner planner = new LlmPlanner(client, parser, new DefaultToolCatalog());
 
         assertThatThrownBy(() -> planner.plan("   "))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -72,7 +73,7 @@ class LlmPlannerTest {
     @Test
     void propagatesMalformedResponse() {
         FakeLlmClient client = new FakeLlmClient("这不是一个 JSON 计划");
-        LlmPlanner planner = new LlmPlanner(client, parser);
+        LlmPlanner planner = new LlmPlanner(client, parser, new DefaultToolCatalog());
 
         assertThatThrownBy(() -> planner.plan("find an anime"))
                 .isInstanceOf(PlanParseException.class);

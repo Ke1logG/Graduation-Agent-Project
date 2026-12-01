@@ -4,6 +4,7 @@ import java.util.Objects;
 
 import com.kl.agent.plan.PlanParser;
 import com.kl.agent.plan.PlanSpec;
+import com.kl.agent.tool.ToolCatalog;
 
 /**
  * 真实 LLM 规划器：把任务目标转换为结构化计划。
@@ -16,8 +17,8 @@ public final class LlmPlanner implements Planner {
     private final PlanParser planParser;
     private final String systemPrompt;
 
-    public LlmPlanner(LlmClient llmClient, PlanParser planParser) {
-        this(llmClient, planParser, PlanPromptBuilder.systemPrompt());
+    public LlmPlanner(LlmClient llmClient, PlanParser planParser, ToolCatalog toolCatalog) {
+        this(llmClient, planParser, new PlanPromptBuilder(toolCatalog).systemPrompt());
     }
 
     /**
