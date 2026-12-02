@@ -9,10 +9,8 @@ import java.util.Objects;
 
 import com.kl.agent.plan.PlanSpec;
 import com.kl.agent.plan.StepSpec;
-import com.kl.agent.tool.Tool;
 import com.kl.agent.tool.ToolInvoker;
 import com.kl.agent.tool.ToolRegistry;
-import com.kl.agent.tool.ToolResult;
 
 /**
  * 最小顺序执行器。
@@ -28,19 +26,9 @@ public final class SequentialExecutor {
     private static final Duration DEFAULT_TOOL_TIMEOUT = Duration.ofSeconds(30);
 
     /**
-     * 注入工具表
+     * 单步执行逻辑：查工具、解析引用、调用 ToolInvoker。
      */
-    private final ToolRegistry toolRegistry;
-
-    /**
-     * 统一负责超时、异常包装和耗时统计。
-     */
-    private final ToolInvoker toolInvoker;
-
-    /**
-     * 参数引用解析器，无状态，可复用。
-     */
-    private final ReferenceResolver referenceResolver = new ReferenceResolver();
+    private final StepRunner stepRunner;
 
     //构造方法1：只用传toolRegistry，自动用默认的超时时间
     public SequentialExecutor(ToolRegistry toolRegistry) {
@@ -49,8 +37,9 @@ public final class SequentialExecutor {
 
     //构造方法2：传toolRegistry和toolInvoker，自定义超时时间等细节并判空
     public SequentialExecutor(ToolRegistry toolRegistry, ToolInvoker toolInvoker) {
-        this.toolRegistry = Objects.requireNonNull(toolRegistry, "toolRegistry");
-        this.toolInvoker = Objects.requireNonNull(toolInvoker, "toolInvoker");
+        this.stepRunner = new StepRunner(
+                Objects.requireNonNull(toolRegistry, "toolRegistry"),
+                Objects.requireNonNull(toolInvoker, "toolInvoker"));
     }
 
     /**
@@ -64,30 +53,23 @@ public final class SequentialExecutor {
         Map<String, Object> outputs = new LinkedHashMap<>();
         List<StepResult> stepResults = new ArrayList<>();
 
-        //遍历步骤，校验步骤前置依赖完成，工具存在
+        //遍历步骤，校验步骤前置依赖完成，再把单步交给 StepRunner
         for (StepSpec step : plan.steps()) {
             try {
                 checkDependencies(step, outputs);
-                Tool tool = toolRegistry.find(step.tool())
-                        .orElseThrow(() -> new IllegalArgumentException(
-                                "工具不存在: " + step.tool()));
+                StepResult stepResult = stepRunner.run(step, outputs);
+                stepResults.add(stepResult);
 
-                //先把 $sN.xxx 引用解析成前置步骤输出，再通过统一调用器执行
-                Map<String, Object> args =
-                        referenceResolver.resolveArgs(step.args(), outputs);
-                //用toolInvoker拿到工具执行情况
-                ToolResult toolResult = toolInvoker.invoke(tool, args);
-                //工具执行中出错直接fail-fast
-                if (!toolResult.success()) {
-                    String message = toolResult.errorMessage();
-                    stepResults.add(StepResult.failure(step.id(), message));
+                //任何非成功状态都按 fail-fast 处理
+                if (!stepResult.success()) {
+                    String message = stepResult.errorMessage() == null
+                            ? "步骤未成功: " + stepResult.status()
+                            : stepResult.errorMessage();
                     return ExecutionResult.failure(stepResults, outputs, message);
                 }
 
-                //成功则记录单步计划结果
-                Object output = toolResult.output();
-                outputs.put(step.id(), output);
-                stepResults.add(StepResult.success(step.id(), output));
+                //成功则记录单步输出，供后续步骤引用
+                outputs.put(step.id(), stepResult.output());
             //发现异常，记录异常信息并整体失败
             } catch (RuntimeException e) {
                 String message = e.getMessage() == null
