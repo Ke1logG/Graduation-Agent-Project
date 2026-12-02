@@ -4,7 +4,7 @@
 
 本项目旨在做一个适配多领域的具备故障处理与步骤追溯功能的工作流引擎（agent）：LLM 思考并选择，组合工具，输出结构性分步计划，引擎负责校验、按 DAG 执行、持久化步骤状态、处理故障，并记录可追踪/可回放的数据。本项目以动漫检索场景为主要示例。
 
-**当前状态（2026-12-02）：** P0 的 LLM 接入已完成，P1 进行中。已完成依赖与配置、MySQL 数据导入与校验、11 张表（5 张动漫 + 6 张编排）、`PlanSpec` / `StepSpec`、G1 LLM 冒烟测试、`PlanParser` / `PlanValidator`（L0–L3）、`ScriptedPlanner`、`Tool` / `ToolRegistry`、最小顺序执行器、`$sN` 引用解析、`LlmClient` / `LlmPlanner` / `LlmConfiguration`、`ToolInvoker`、`ToolDefinition` / `DefaultToolCatalog` 和提示词生成，`ToolInvoker` 已接入顺序执行器，以及 DAG 图 + Kahn 调度骨架、`StepRunner` / `StepResult` 扩展。尚未实现 8 个真实工具、并行执行、持久化仓库和 Web API。
+**当前状态（2026-12-02）：** P0 的 LLM 接入已完成，P1 进行中。已完成依赖与配置、MySQL 数据导入与校验、11 张表（5 张动漫 + 6 张编排）、`PlanSpec` / `StepSpec`、G1 LLM 冒烟测试、`PlanParser` / `PlanValidator`（L0–L3）、`ScriptedPlanner`、`Tool` / `ToolRegistry`、最小顺序执行器、`$sN` 引用解析、`LlmClient` / `LlmPlanner` / `LlmConfiguration`、`ToolInvoker`、`ToolDefinition` / `DefaultToolCatalog` 和提示词生成，`ToolInvoker` 已接入顺序执行器，以及 DAG 图 + Kahn 调度骨架、`StepRunner` / `StepResult` 扩展、`ParallelExecutor` 并行执行。尚未实现 8 个真实工具、持久化仓库和 Web API。
 
 ### 当前进度
 
@@ -27,7 +27,8 @@
 | `ToolInvoker` 接入 `SequentialExecutor` | ✅ 2026-12-01 |
 | DAG 图 + Kahn 调度骨架 | ✅ 2026-12-01 |
 | `StepRunner` + `StepResult` 扩展 | ✅ 2026-12-02 |
-| 8 个工具、并行执行、持久化、评测、Web | ⏳ |
+| `ParallelExecutor` 并行调度与失败跳过 | ✅ 2026-12-02 |
+| 8 个工具、持久化、评测、Web | ⏳ |
 
 ## 技术栈
 
@@ -54,12 +55,12 @@ src/main/java/com/kl/agent/
   llm/                  Planner / ScriptedPlanner / LlmClient / LlmPlanner / PlanPromptBuilder
   config/               LlmConfiguration
   tool/                 Tool / ToolRegistry / ToolCatalog / ToolDefinition / ToolSchema / ToolInvoker
-  engine/               SequentialExecutor / StepGraph / DagScheduler / StepRunner / ReferenceResolver / StepResult / ExecutionResult
+  engine/               SequentialExecutor / ParallelExecutor / StepGraph / DagScheduler / StepRunner / ReferenceResolver / StepResult / ExecutionResult
 src/test/java/com/kl/agent/
   plan/                 解析与校验测试
   llm/                 传输层、规划层、真实 LLM 冒烟测试
   tool/                 工具注册表、ToolInvoker、工具目录测试、Fake 工具
-  engine/               顺序执行器、DAG 调度、StepRunner、StepResult 测试
+  engine/               顺序/并行执行器、DAG 调度、StepRunner、StepResult 测试
 src/test/resources/
   plans/                8 个合法 + 12 个非法计划夹具
   llm/recordings/       录制的真实 LLM 响应
@@ -205,6 +206,9 @@ mvn -Dtest=StepGraphTest,DagSchedulerTest test
 
 # 单步执行器与 StepResult 测试
 mvn -Dtest=StepRunnerTest,StepResultTest test
+
+# 并行执行器测试
+mvn -Dtest=ParallelExecutorTest test
 
 # 引用解析测试
 mvn -Dtest=ReferenceResolverTest test
