@@ -19,18 +19,21 @@ import com.kl.agent.plan.StepSpec;
  */
 public final class DagScheduler {
 
-    private final StepGraph graph;
-    private final Map<String, Integer> remainingDependencies;
-    private final Deque<String> ready = new ArrayDeque<>();
-    private final Set<String> dispatched = new HashSet<>();
-    private final Set<String> completed = new HashSet<>();
+    private final StepGraph graph;// 建好的图纸
+    private final Map<String, Integer> remainingDependencies;// 动态的剩余依赖数
+    private final Deque<String> ready = new ArrayDeque<>();// 就绪队列
+    private final Set<String> dispatched = new HashSet<>();// 已派发（正在跑）的步骤
+    private final Set<String> completed = new HashSet<>();// 已完成的步骤
+
 
     public DagScheduler(StepGraph graph) {
         this.graph = Objects.requireNonNull(graph, "graph");
         this.remainingDependencies = new HashMap<>();
+        // 把图纸里的初始入度抄一份过来
         for (String id : graph.stepIds()) {
             remainingDependencies.put(id, graph.indegree(id));
         }
+        // 把图纸里找出的初始可跑步骤，放入就绪队列
         ready.addAll(graph.initialReadyStepIds());
     }
 
@@ -38,13 +41,17 @@ public final class DagScheduler {
      * 取出一个可执行步骤并标记为已派发；没有 ready 步骤时返回空。
      */
     public Optional<StepSpec> nextReady() {
+        // 从队列头部取一个就绪步骤
         String id = ready.pollFirst();
+        // 队列空了，说明现在没有可以跑的任务了
         if (id == null) {
             return Optional.empty();
         }
+        // 核心防御：如果这个任务已经被派发过了，报错
         if (!dispatched.add(id)) {
             throw new IllegalStateException("步骤被重复派发: " + id);
         }
+        //从图纸里取步骤详细信息
         return graph.find(id);
     }
 
@@ -59,9 +66,12 @@ public final class DagScheduler {
             throw new IllegalStateException("步骤被重复完成: " + stepId);
         }
 
+        //释放下游依赖
         for (String dependent : graph.dependents(stepId)) {
+            // 把下游任务的剩余依赖数减 1
             int left = remainingDependencies.merge(dependent, -1, Integer::sum);
             if (left == 0) {
+                // 放入就绪队列，等待被 nextReady 取走
                 ready.addLast(dependent);
             }
         }

@@ -66,11 +66,14 @@ public final class StepGraph {
             dependents.put(id, new ArrayList<>());
         }
 
+        //遍历步骤，记录步骤影响的下游步骤，完善入度
         for (StepSpec step : steps.values()) {
             addDependencies(step, steps, indegrees, dependents);
         }
 
+        //入度为0加入“准备好”表
         List<String> initialReady = initialReadySteps(steps, indegrees);
+        //判断有无环依赖
         validateAcyclic(steps, indegrees, dependents);
 
         return new StepGraph(steps, indegrees, dependents, initialReady);
@@ -138,6 +141,7 @@ public final class StepGraph {
                                                   Map<String, Integer> indegrees) {
         List<String> ready = new ArrayList<>();
         for (String id : steps.keySet()) {
+            //入度为零则加入记录
             if (indegrees.get(id) == 0) {
                 ready.add(id);
             }
@@ -151,7 +155,9 @@ public final class StepGraph {
     private static void validateAcyclic(Map<String, StepSpec> steps,
                                         Map<String, Integer> indegrees,
                                         Map<String, List<String>> dependents) {
+        //创建入度副本
         Map<String, Integer> remaining = new HashMap<>(indegrees);
+        //重新算入入度为0的节点
         Deque<String> ready = new ArrayDeque<>();
         for (String id : steps.keySet()) {
             if (remaining.get(id) == 0) {
@@ -160,9 +166,12 @@ public final class StepGraph {
         }
 
         int visited = 0;
+        // 剥掉第一个节点
         while (!ready.isEmpty()) {
             String id = ready.removeFirst();
+            //记录剥掉的节点数
             visited++;
+            //把依赖它的下游节点的入度减 1，如果减到 0 就入队
             for (String dependent : dependents.get(id)) {
                 int left = remaining.merge(dependent, -1, Integer::sum);
                 if (left == 0) {
@@ -170,7 +179,7 @@ public final class StepGraph {
                 }
             }
         }
-
+        //如果剥掉的节点数 < 总节点数，说明存在环（互相依赖，谁都不肯先死）
         if (visited != steps.size()) {
             throw new IllegalArgumentException("依赖图存在环");
         }
