@@ -1,0 +1,1 @@
+Find high-rated anime and write the result to runs/demo-result.json.
