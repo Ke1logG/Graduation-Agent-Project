@@ -18,4 +18,13 @@ public interface AnimeQueryRepository {
     List<String> findGenres(int animeId);
 
     List<String> findStudios(int animeId);
+
+    List<Map<String, Object>> filter(AnimeFilter filter);
+
+    List<Map<String, Object>> rank(List<Integer> animeIds,
+                                   String sortBy,
+                                   String order,
+                                   int limit);
+
+    List<Map<String, Object>> compare(List<Integer> animeIds);
 }

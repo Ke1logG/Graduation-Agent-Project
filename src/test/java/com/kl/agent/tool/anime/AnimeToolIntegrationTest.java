@@ -63,4 +63,38 @@ class AnimeToolIntegrationTest {
 
         assertThat((List<?>) result.get("items")).hasSize(1);
     }
+
+    /**
+     * 测试3：筛选、排序和比较工具可以消费真实数据
+     */
+    @Test
+    void filtersRanksAndComparesRealRows() {
+        AnimeQueryRepository repository = new JdbcAnimeQueryRepository(jdbcClient);
+
+        Map<?, ?> search = (Map<?, ?>) new SearchAnimeTool(repository)
+                .execute(Map.of("query", "a", "limit", 2));
+        List<?> searchItems = (List<?>) search.get("items");
+        assertThat(searchItems).hasSize(2);
+
+        List<Integer> ids = searchItems.stream()
+                .map(row -> ((Number) ((Map<?, ?>) row).get("id")).intValue())
+                .toList();
+
+        Map<?, ?> filtered = (Map<?, ?>) new FilterAnimeTool(repository)
+                .execute(Map.of("minScore", 8.0, "limit", 5));
+        assertThat((List<?>) filtered.get("items")).isNotEmpty();
+
+        Map<?, ?> ranked = (Map<?, ?>) new RankAnimeTool(repository)
+                .execute(Map.of(
+                        "animeIds", ids,
+                        "sortBy", "score",
+                        "order", "desc",
+                        "limit", 2));
+        assertThat(ranked.get("count")).isEqualTo(2);
+
+        Map<?, ?> compared = (Map<?, ?>) new CompareAnimeTool(repository)
+                .execute(Map.of("animeIds", ids));
+        assertThat(compared.get("count")).isEqualTo(2);
+        assertThat((List<?>) compared.get("missingIds")).isEmpty();
+    }
 }

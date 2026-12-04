@@ -25,7 +25,7 @@ public final class DefaultToolCatalog implements ToolCatalog {
                     "按题材、类型、年份、评分、集数筛选动画。",
                     Map.of("genre", String.class, "type", String.class,
                             "minYear", Number.class, "minScore", Number.class,
-                            "maxEpisodes", Number.class)),
+                            "maxEpisodes", Number.class, "limit", Number.class)),
             definition("rank_anime",
                     "按指定指标排序；sortBy 只能是 score、members、startYear、episodes、rank、popularity。",
                     Map.of("animeIds", List.class, "sortBy", String.class,
