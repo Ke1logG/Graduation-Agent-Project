@@ -9,7 +9,6 @@ import com.kl.agent.llm.LlmClient;
 import com.kl.agent.llm.LlmPlanner;
 import com.kl.agent.llm.SpringAiLlmClient;
 import com.kl.agent.plan.PlanParser;
-import com.kl.agent.tool.DefaultToolCatalog;
 import com.kl.agent.tool.ToolCatalog;
 
 /**
@@ -43,14 +42,6 @@ public class LlmConfiguration {
     @Bean
     public PlanParser planParser(ObjectMapper objectMapper) {
         return new PlanParser(objectMapper);
-    }
-
-    /**
-     * 工具目录：提示词和校验器共享同一份工具定义。
-     */
-    @Bean
-    public ToolCatalog toolCatalog() {
-        return new DefaultToolCatalog();
     }
 
     /**

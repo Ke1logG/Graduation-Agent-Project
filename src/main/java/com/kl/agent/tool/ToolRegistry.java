@@ -4,6 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * 内存工具注册表：按工具名查找 {@link Tool}。
@@ -34,5 +35,12 @@ public final class ToolRegistry {
             return Optional.empty();
         }
         return Optional.ofNullable(tools.get(name));
+    }
+
+    /**
+     * 返回已注册工具名；供目录一致性校验和后续运行记录使用。
+     */
+    public Set<String> names() {
+        return tools.keySet();
     }
 }
