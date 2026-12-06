@@ -4,7 +4,7 @@
 
 本项目旨在做一个适配多领域的具备故障处理与步骤追溯功能的工作流引擎（agent）：LLM 思考并选择，组合工具，输出结构性分步计划，引擎负责校验、按 DAG 执行、持久化步骤状态、处理故障，并记录可追踪/可回放的数据。本项目以动漫检索场景为主要示例。
 
-**当前状态（2026-12-04）：** P0 的 LLM 接入已完成，P1 进行中。已完成依赖与配置、MySQL 数据导入与校验、11 张表（5 张动漫 + 6 张编排）、`PlanSpec` / `StepSpec`、G1 LLM 冒烟测试、`PlanParser` / `PlanValidator`（L0–L3）、`ScriptedPlanner`、`Tool` / `ToolRegistry`、最小顺序执行器、`$sN` 引用解析、`LlmClient` / `LlmPlanner` / `LlmConfiguration`、`ToolInvoker`、`ToolDefinition` / `DefaultToolCatalog` 和提示词生成，`ToolInvoker` 已接入顺序执行器，以及 DAG 图 + Kahn 调度骨架、`StepRunner` / `StepResult` 扩展、`ParallelExecutor` 并行执行和顺序/并行对比验收、`calculator` / `writer` / `file_reader` 基础工具与 demo 文件、5 个动漫数据工具和 JDBC 查询仓库（MySQL 集成测试通过），以及 `ToolConfiguration` 真实工具注册和真实工具 DAG 验收。尚未完成持久化仓库和 Web API。
+**当前状态（2026-12-06）：** P0 的 LLM 接入已完成，P1 进行中。已完成依赖与配置、MySQL 数据导入与校验、11 张表（5 张动漫 + 6 张编排）、`PlanSpec` / `StepSpec`、G1 LLM 冒烟测试、`PlanParser` / `PlanValidator`（L0–L3）、`ScriptedPlanner`、`Tool` / `ToolRegistry`、最小顺序执行器、`$sN` 引用解析、`LlmClient` / `LlmPlanner` / `LlmConfiguration`、`ToolInvoker`、`ToolDefinition` / `DefaultToolCatalog` 和提示词生成，`ToolInvoker` 已接入顺序执行器，以及 DAG 图 + Kahn 调度骨架、`StepRunner` / `StepResult` 扩展、`ParallelExecutor` 并行执行和顺序/并行对比验收、`calculator` / `writer` / `file_reader` 基础工具与 demo 文件、5 个动漫数据工具和 JDBC 查询仓库、`ToolConfiguration` 真实工具注册和真实工具 DAG 验收，以及 `RunRepository` / `JdbcRunRepository` 持久化模型（MySQL 集成测试通过）。尚未完成 REST/Web API。
 
 ### 当前进度
 
@@ -33,7 +33,8 @@
 | `search_anime` + `get_anime_detail` | ✅ 2026-12-04 |
 | `filter_anime` / `rank_anime` / `compare_anime` | ✅ 2026-12-04 |
 | 真实工具注册与一致性校验 | ✅ 2026-12-04 |
-| 持久化、评测、Web | ⏳ |
+| `RunRepository` + 持久化模型 | ✅ 2026-12-06（MySQL 集成测试通过） |
+| REST、评测、Web | ⏳ |
 
 ## 技术栈
 
@@ -62,7 +63,7 @@ src/main/java/com/kl/agent/
   tool/                 Tool / ToolRegistry / ToolCatalog / ToolDefinition / ToolSchema / ToolInvoker
   tool/basic/           CalculatorTool / WriterTool / FileReaderTool / PathGuard
   tool/anime/           AnimeQueryRepository / JdbcAnimeQueryRepository / SearchAnimeTool / GetAnimeDetailTool / FilterAnimeTool / RankAnimeTool / CompareAnimeTool
-  engine/               SequentialExecutor / ParallelExecutor / StepGraph / DagScheduler / StepRunner / ReferenceResolver / StepResult / ExecutionResult
+  engine/               SequentialExecutor / ParallelExecutor / StepGraph / DagScheduler / StepRunner / RunRepository / JdbcRunRepository
 src/test/java/com/kl/agent/
   plan/                 解析与校验测试
   llm/                 传输层、规划层、真实 LLM 冒烟测试
@@ -70,7 +71,7 @@ src/test/java/com/kl/agent/
   tool/basic/           calculator / writer / file_reader 测试
   tool/anime/           5 个动漫工具单测与 MySQL 集成测试
   config/               工具注册一致性测试
-  engine/               顺序/并行执行器、DAG 调度、StepRunner、StepResult、对比测试
+  engine/               顺序/并行执行器、DAG 调度、StepRunner、StepResult、对比测试、RunRepository 集成测试
 src/test/resources/
   plans/                8 个合法 + 12 个非法计划夹具
   llm/recordings/       录制的真实 LLM 响应
@@ -222,6 +223,9 @@ mvn -Dtest=ToolRegistrationTest test
 
 # 真实工具 DAG 集成测试（需启动 MySQL80）
 mvn -Dtest=RealToolDagIntegrationTest "-Ddb.integration=true" test
+
+# RunRepository 持久化集成测试（需启动 MySQL80）
+mvn -Dtest=JdbcRunRepositoryIntegrationTest "-Ddb.integration=true" test
 
 # 最小顺序执行器测试
 mvn -Dtest=SequentialExecutorTest test
