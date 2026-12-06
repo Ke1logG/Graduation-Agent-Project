@@ -1,5 +1,6 @@
 package com.kl.agent.engine;
 
+import java.util.Optional;
 import java.util.UUID;
 
 import com.kl.agent.plan.PlanSpec;
@@ -29,6 +30,16 @@ public final class WorkflowRunService {
 
     public RunDetail execute(String prompt, PlanSpec plan) {
         return execute(prompt, plan, DEFAULT_PLANNER_MODE);
+    }
+
+    /**
+     * 查询一次运行的完整详情。
+     */
+    public Optional<RunDetail> findRun(String runId) {
+        if (runId == null || runId.isBlank()) {
+            return Optional.empty();
+        }
+        return runRepository.findRun(runId);
     }
 
     /**
