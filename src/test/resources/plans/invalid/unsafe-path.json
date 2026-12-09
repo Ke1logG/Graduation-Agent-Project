@@ -1,0 +1,11 @@
+{
+  "goal": "Escape the output directory with a parent segment",
+  "steps": [
+    {
+      "id": "s1",
+      "tool": "writer",
+      "args": {"path": "runs/../secret.json", "content": "should not be written"},
+      "dependsOn": []
+    }
+  ]
+}

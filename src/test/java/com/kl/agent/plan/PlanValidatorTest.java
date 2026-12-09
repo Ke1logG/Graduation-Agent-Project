@@ -31,7 +31,7 @@ class PlanValidatorTest {
             "valid/prose-prefix.json"
     );
 
-    /** 11 个非法夹具：每条都必须报出这里指定的错误码。 */
+    /** 15 个非法夹具：每条都必须报出这里指定的错误码。 */
     private static final Map<String, PlanErrorCode> INVALID_FIXTURES = Map.ofEntries(
             Map.entry("invalid/empty-steps.json", PlanErrorCode.EMPTY_PLAN),
             Map.entry("invalid/unknown-tool.json", PlanErrorCode.UNKNOWN_TOOL),
@@ -43,7 +43,11 @@ class PlanValidatorTest {
             Map.entry("invalid/cycle.json", PlanErrorCode.CYCLE),
             Map.entry("invalid/unknown-reference.json", PlanErrorCode.UNKNOWN_REFERENCE),
             Map.entry("invalid/reference-without-dependency.json", PlanErrorCode.MISSING_DEPENDENCY),
-            Map.entry("invalid/null-dependencies.json", PlanErrorCode.INVALID_DEPENDENCIES)
+            Map.entry("invalid/null-dependencies.json", PlanErrorCode.INVALID_DEPENDENCIES),
+            Map.entry("invalid/too-many-steps.json", PlanErrorCode.TOO_MANY_STEPS),
+            Map.entry("invalid/unsafe-path.json", PlanErrorCode.UNSAFE_PATH),
+            Map.entry("invalid/path-outside-allowlist.json", PlanErrorCode.UNSAFE_PATH),
+            Map.entry("invalid/invalid-sort-field.json", PlanErrorCode.INVALID_SORT_FIELD)
     );
 
     private final PlanParser parser = new PlanParser(new ObjectMapper());
@@ -62,7 +66,7 @@ class PlanValidatorTest {
         }
     }
 
-    /** 11 个非法夹具：每个都必须报出映射表里指定的错误码。 */
+    /** 15 个非法夹具：每个都必须报出映射表里指定的错误码。 */
     @Test
     void invalidFixturesAreRejectedWithExpectedCode() {
         for (Map.Entry<String, PlanErrorCode> entry : INVALID_FIXTURES.entrySet()) {

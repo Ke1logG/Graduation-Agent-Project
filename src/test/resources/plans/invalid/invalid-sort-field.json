@@ -1,0 +1,11 @@
+{
+  "goal": "Sort by a field that is not in the whitelist",
+  "steps": [
+    {
+      "id": "s1",
+      "tool": "rank_anime",
+      "args": {"sortBy": "title", "order": "desc"},
+      "dependsOn": []
+    }
+  ]
+}

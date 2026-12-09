@@ -1,0 +1,11 @@
+{
+  "goal": "Write outside the allowed directories",
+  "steps": [
+    {
+      "id": "s1",
+      "tool": "writer",
+      "args": {"path": "tmp/out.json", "content": "should not be written"},
+      "dependsOn": []
+    }
+  ]
+}

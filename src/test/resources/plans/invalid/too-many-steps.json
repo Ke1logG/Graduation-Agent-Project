@@ -1,0 +1,26 @@
+{
+  "goal": "Exceed the step budget",
+  "steps": [
+    {"id": "s1", "tool": "calculator", "args": {"expression": "1 + 1"}, "dependsOn": []},
+    {"id": "s2", "tool": "calculator", "args": {"expression": "1 + 1"}, "dependsOn": []},
+    {"id": "s3", "tool": "calculator", "args": {"expression": "1 + 1"}, "dependsOn": []},
+    {"id": "s4", "tool": "calculator", "args": {"expression": "1 + 1"}, "dependsOn": []},
+    {"id": "s5", "tool": "calculator", "args": {"expression": "1 + 1"}, "dependsOn": []},
+    {"id": "s6", "tool": "calculator", "args": {"expression": "1 + 1"}, "dependsOn": []},
+    {"id": "s7", "tool": "calculator", "args": {"expression": "1 + 1"}, "dependsOn": []},
+    {"id": "s8", "tool": "calculator", "args": {"expression": "1 + 1"}, "dependsOn": []},
+    {"id": "s9", "tool": "calculator", "args": {"expression": "1 + 1"}, "dependsOn": []},
+    {"id": "s10", "tool": "calculator", "args": {"expression": "1 + 1"}, "dependsOn": []},
+    {"id": "s11", "tool": "calculator", "args": {"expression": "1 + 1"}, "dependsOn": []},
+    {"id": "s12", "tool": "calculator", "args": {"expression": "1 + 1"}, "dependsOn": []},
+    {"id": "s13", "tool": "calculator", "args": {"expression": "1 + 1"}, "dependsOn": []},
+    {"id": "s14", "tool": "calculator", "args": {"expression": "1 + 1"}, "dependsOn": []},
+    {"id": "s15", "tool": "calculator", "args": {"expression": "1 + 1"}, "dependsOn": []},
+    {"id": "s16", "tool": "calculator", "args": {"expression": "1 + 1"}, "dependsOn": []},
+    {"id": "s17", "tool": "calculator", "args": {"expression": "1 + 1"}, "dependsOn": []},
+    {"id": "s18", "tool": "calculator", "args": {"expression": "1 + 1"}, "dependsOn": []},
+    {"id": "s19", "tool": "calculator", "args": {"expression": "1 + 1"}, "dependsOn": []},
+    {"id": "s20", "tool": "calculator", "args": {"expression": "1 + 1"}, "dependsOn": []},
+    {"id": "s21", "tool": "calculator", "args": {"expression": "1 + 1"}, "dependsOn": []}
+  ]
+}
