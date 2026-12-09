@@ -134,6 +134,25 @@ class PlanValidatorTest {
         assertThat(validator.validate(rankPlan("score")).errors()).isEmpty();
     }
 
+    /**
+     * L1 类型校验：整串 $sN 引用在解析前是字符串，
+     * 而目标参数可能是 List/Number，校验期应放行，真实类型留给运行期检查。
+     */
+    @Test
+    void acceptsReferenceArgumentsForNonStringParameters() {
+        PlanSpec plan = new PlanSpec("reference types", List.of(
+                new StepSpec("s1", "filter_anime",
+                        Map.of("minScore", 8.5, "limit", 5), List.of()),
+                new StepSpec("s2", "rank_anime",
+                        Map.of("animeIds", "$s1.ids", "sortBy", "score"),
+                        List.of("s1")),
+                new StepSpec("s3", "get_anime_detail",
+                        Map.of("animeId", "$s1.ids[0]"), List.of("s1"))
+        ));
+
+        assertThat(validator.validate(plan).errors()).isEmpty();
+    }
+
     /** 构造单步 writer 计划，用于路径白名单测试。 */
     private PlanSpec writerPlan(String path) {
         return new PlanSpec("write a file", List.of(new StepSpec(

@@ -30,6 +30,13 @@ public final class PlanValidator {
             Pattern.compile("\\$([A-Za-z_][A-Za-z0-9_]*)\\.");
 
     /**
+     * 整串就是一个步骤引用，例如 $s1.ids、$s1.items[0].id。
+     * 这类参数的真实类型要执行期解析后才能知道，L1 不做静态类型校验。
+     */
+    private static final Pattern FULL_STEP_REFERENCE =
+            Pattern.compile("^\\$[A-Za-z_][A-Za-z0-9_]*\\..+$");
+
+    /**
      * 工具表依赖注入
      */
     private final ToolCatalog toolCatalog;
@@ -151,8 +158,10 @@ public final class PlanValidator {
             }
 
             //如果参数非空且参数类型不匹配，就加入错误集
+            //整串的 $sN.xxx 引用在解析前是字符串，真实类型要运行期才知道，这里放行
             Object value = entry.getValue();
-            if (value != null && !expected.isInstance(value)) {
+            if (value != null && !expected.isInstance(value)
+                    && !isFullReference(value)) {
                 add(errors, PlanErrorCode.INVALID_ARG_TYPE, step.id(),
                         "参数 " + name + " 类型错误: 期望 "
                                 + expected.getSimpleName() + "，实际 "
@@ -407,6 +416,14 @@ public final class PlanValidator {
 
     private static boolean isBlank(String value) {
         return value == null || value.isBlank();
+    }
+
+    /**
+     * 判断参数值是否整串都是一个步骤引用。
+     */
+    private static boolean isFullReference(Object value) {
+        return value instanceof String text
+                && FULL_STEP_REFERENCE.matcher(text).matches();
     }
 
     private static void add(List<PlanError> errors, PlanErrorCode code,
