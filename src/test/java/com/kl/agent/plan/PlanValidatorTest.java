@@ -114,6 +114,12 @@ class PlanValidatorTest {
         assertHasError(writerPlan("tmp/out.json"), PlanErrorCode.UNSAFE_PATH);
     }
 
+    /** L3 路径白名单：data/demo-evil 不是 data/demo 的子目录，前缀相似也不放行。 */
+    @Test
+    void rejectsPathPrefixDisguise() {
+        assertHasError(writerPlan("data/demo-evil/x.json"), PlanErrorCode.UNSAFE_PATH);
+    }
+
     /** L3 路径白名单：绝对路径（如 C:/...）应报 UNSAFE_PATH。 */
     @Test
     void rejectsAbsolutePath() {

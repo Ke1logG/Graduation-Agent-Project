@@ -76,7 +76,27 @@ class FileReaderToolTest {
     }
 
     /**
-     * 测试4：仓库内的 demo 文件可被读取
+     * 测试4：前缀伪装和归一化穿越
+     * data/demo-evil 不是 data/demo 的子目录；data/demo/../../ 归一化后会逃出白名单。
+     */
+    @Test
+    void rejectsPrefixDisguiseAndNormalizedTraversal() {
+        FileReaderTool tool = new FileReaderTool(workspace, objectMapper);
+
+        // 字符串前缀看起来像 data/demo，但路径段并不相同
+        assertThatThrownBy(() -> tool.execute(Map.of("path", "data/demo-evil/x.txt")))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("白名单");
+
+        // 归一化后落在 workspace 之外
+        assertThatThrownBy(() -> tool.execute(
+                Map.of("path", "data/demo/../../secret.txt")))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("白名单");
+    }
+
+    /**
+     * 测试5：仓库内的 demo 文件可被读取
      */
     @Test
     void readsRepositoryDemoFiles() {

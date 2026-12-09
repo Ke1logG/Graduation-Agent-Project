@@ -4,7 +4,7 @@
 
 本项目旨在做一个适配多领域的具备故障处理与步骤追溯功能的工作流引擎（agent）：LLM 思考并选择，组合工具，输出结构性分步计划，引擎负责校验、按 DAG 执行、持久化步骤状态、处理故障，并记录可追踪/可回放的数据。本项目以动漫检索场景为主要示例。
 
-**当前状态（2026-12-06）：** P0 的 LLM 接入已完成，P1 进行中。已完成依赖与配置、MySQL 数据导入与校验、11 张表（5 张动漫 + 6 张编排）、`PlanSpec` / `StepSpec`、G1 LLM 冒烟测试、`PlanParser` / `PlanValidator`（L0–L3）、`ScriptedPlanner`、`Tool` / `ToolRegistry`、最小顺序执行器、`$sN` 引用解析、`LlmClient` / `LlmPlanner` / `LlmConfiguration`、`ToolInvoker`、`ToolDefinition` / `DefaultToolCatalog` 和提示词生成，`ToolInvoker` 已接入顺序执行器，以及 DAG 图 + Kahn 调度骨架、`StepRunner` / `StepResult` 扩展、`ParallelExecutor` 并行执行和顺序/并行对比验收、`calculator` / `writer` / `file_reader` 基础工具与 demo 文件、5 个动漫数据工具和 JDBC 查询仓库、`ToolConfiguration` 真实工具注册和真实工具 DAG 验收，以及 `RunRepository` / `JdbcRunRepository` 持久化模型、`WorkflowRunService` 执行落库、`RunController` REST 接口和 REST 端到端验收（MySQL 集成测试通过）。P1-4 完成；尚未完成 P1-5 集成验收和静态详情页。
+**当前状态（2026-12-09）：** P0 与 P1 已完成。已完成依赖与配置、MySQL 数据导入与校验、11 张表（5 张动漫 + 6 张编排）、`PlanSpec` / `StepSpec`、G1 LLM 冒烟测试、`PlanParser` / `PlanValidator`（L0–L3）、`ScriptedPlanner`、`Tool` / `ToolRegistry`、顺序与并行执行器、`$sN` 引用解析、`LlmClient` / `LlmPlanner`、8 个真实工具、`RunRepository` / `JdbcRunRepository`、`WorkflowRunService` 执行落库和 `RunController` REST 接口。P1-5 集成验收已完成：20 个脚本计划端到端、15 个非法计划 100% 拒绝且 0 次工具调用、`file_reader` 路径白名单通过；全量常规测试 180 个（0 失败），7 个 MySQL 集成测试类共 47 个用例通过。下一步进入 P2：LLM 修复重试、录制回放、成本计量与 G2 门禁。
 
 ### 当前进度
 
@@ -37,7 +37,10 @@
 | `WorkflowRunService` 执行落库 | ✅ 2026-12-06 |
 | `RunController` REST（POST/GET） | ✅ 2026-12-06 |
 | REST 端到端验收 | ✅ 2026-12-06 |
-| P1-5 集成验收、静态页面、评测 | ⏳ |
+| P1-5a：20 个脚本计划端到端 | ✅ 2026-12-09 |
+| P1-5b：15 个非法计划 100% 拒绝 | ✅ 2026-12-09 |
+| P1-5c：路径白名单与集成回归 | ✅ 2026-12-09 |
+| P2 LLM 修复重试、录制回放、静态页面、评测 | ⏳ |
 
 ## 技术栈
 
@@ -75,10 +78,10 @@ src/test/java/com/kl/agent/
   tool/basic/           calculator / writer / file_reader 测试
   tool/anime/           5 个动漫工具单测与 MySQL 集成测试
   config/               工具注册一致性测试
-  engine/               顺序/并行执行器、DAG 调度、StepRunner、StepResult、对比测试、RunRepository / WorkflowRunService 测试
+  engine/               顺序/并行执行器、DAG 调度、StepRunner、StepResult、对比测试、RunRepository / WorkflowRunService 测试、P1-5 场景与非法计划验收
   web/                  RunController MockMvc 测试、REST 端到端测试
 src/test/resources/
-  plans/                8 个合法 + 12 个非法计划夹具
+  plans/                8 个合法 + 15 个非法计划夹具
   llm/recordings/       录制的真实 LLM 响应
 pom.xml
 ```
@@ -205,7 +208,7 @@ mvn test
 # 只跑计划数据结构测试
 mvn -Dtest=PlanSpecJsonTest test
 
-# 计划解析与校验测试（8 个合法 + 12 个非法夹具）
+# 计划解析与校验测试（8 个合法 + 15 个非法夹具）
 mvn -Dtest=PlanParserTest,PlanValidatorTest test
 
 # 脚本化规划器测试
@@ -241,6 +244,15 @@ mvn -Dtest=RunControllerTest test
 
 # REST 端到端测试（需启动 MySQL80）
 mvn -Dtest=RunApiIntegrationTest "-Ddb.integration=true" test
+
+# P1-5 场景验收：20 个脚本计划端到端（需启动 MySQL80）
+mvn -Dtest=ScenarioAcceptanceTest "-Ddb.integration=true" test
+
+# P1-5 非法计划验收：15 个夹具拒绝 + 0 次工具调用（需启动 MySQL80）
+mvn -Dtest=InvalidPlanAcceptanceTest "-Ddb.integration=true" test
+
+# P1-5 全量集成回归（需启动 MySQL80）
+mvn -Dtest=AnimeToolIntegrationTest,RealToolDagIntegrationTest,JdbcRunRepositoryIntegrationTest,WorkflowRunServiceIntegrationTest,RunApiIntegrationTest,ScenarioAcceptanceTest,InvalidPlanAcceptanceTest "-Ddb.integration=true" test
 
 # 最小顺序执行器测试
 mvn -Dtest=SequentialExecutorTest test
@@ -280,7 +292,7 @@ mvn spring-boot:run
 >
 > `LlmSmokeTest` 会加载完整 Spring 上下文，跑之前先启动 MySQL80 服务。
 
-当前应用还没有业务接口，启动只验证 Spring Boot 上下文。
+当前应用提供 `POST /api/runs`（提交 goal + plan 并同步执行）和 `GET /api/runs/{runId}`（查询运行详情）。启动前先启动 MySQL80。
 
 ### 本地配置
 
