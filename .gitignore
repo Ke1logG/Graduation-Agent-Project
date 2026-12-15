@@ -81,6 +81,7 @@ pnpm-debug.log*
 # ===== 本地计划/草稿/进度与 Claude 配置 =====
 PROJECT_PLAN.md
 CLAUDE.md
+HANDOFF.md
 daily_progress/
 report/
 todo/
