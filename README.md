@@ -4,7 +4,18 @@
 
 本项目旨在做一个适配多领域的具备故障处理与步骤追溯功能的工作流引擎（agent）：LLM 思考并选择，组合工具，输出结构性分步计划，引擎负责校验、按 DAG 执行、持久化步骤状态、处理故障，并记录可追踪/可回放的数据。本项目以动漫检索场景为主要示例。
 
-**当前状态（2026-12-09）：** P0 与 P1 已完成。已完成依赖与配置、MySQL 数据导入与校验、11 张表（5 张动漫 + 6 张编排）、`PlanSpec` / `StepSpec`、G1 LLM 冒烟测试、`PlanParser` / `PlanValidator`（L0–L3）、`ScriptedPlanner`、`Tool` / `ToolRegistry`、顺序与并行执行器、`$sN` 引用解析、`LlmClient` / `LlmPlanner`、8 个真实工具、`RunRepository` / `JdbcRunRepository`、`WorkflowRunService` 执行落库和 `RunController` REST 接口。P1-5 集成验收已完成：20 个脚本计划端到端、15 个非法计划 100% 拒绝且 0 次工具调用、`file_reader` 路径白名单通过；全量常规测试 180 个（0 失败），7 个 MySQL 集成测试类共 47 个用例通过。下一步进入 P2：LLM 修复重试、录制回放、成本计量与 G2 门禁。
+**当前状态（2026-12-16）：** P0 与 P1 已完成，范围已按《项目优化建议》收紧。已完成依赖与配置、MySQL 数据导入与校验、11 张表（5 张动漫 + 6 张编排）、`PlanSpec` / `StepSpec`、G1 LLM 冒烟测试、`PlanParser` / `PlanValidator`（L0–L3）、`ScriptedPlanner`、`Tool` / `ToolRegistry`、顺序与并行执行器、`$sN` 引用解析、`LlmClient` / `LlmPlanner`、8 个真实工具、`RunRepository` / `JdbcRunRepository`、`WorkflowRunService` 执行落库和 `RunController` REST 接口。P1-5 集成验收已完成：20 个脚本计划端到端、15 个非法计划 100% 拒绝且 0 次工具调用、`file_reader` 路径白名单通过；全量常规测试 180 个（0 失败），7 个 MySQL 集成测试类共 47 个用例通过。下一步 P2：先修 5 个契约问题，再做 G2 最小闭环（真实 LLM 计划 → 校验 → DAG 执行 → `llm_call` 落库 → 只读静态详情页，目标 2026-12-18）。
+
+### 范围与交付优先级（2026-12-16 收紧）
+
+- **核心主问题**：执行期故障治理与崩溃恢复——步骤账本、重试、`writer` 幂等恢复、可复现对照评测。
+- **支撑机制（冻结）**：L0–L3 静态校验防线（15 个非法夹具 100% 拦截）、真实 LLM 规划接入与 `llm_call` 成本记录。
+- **必须交付（MVP）**：
+  1. G2 最小闭环：真实 LLM 计划 + `llm_call` 落库 + 只读运行详情页；
+  2. `writer` 崩溃窗口恢复闭环：`step_run` RUNNING 账本、`tool_invocation` 对账、幂等续跑（`halt(137)`），文件与账本联合核对；
+  3. 12–20 个代表性任务的首轮对照评测（完整引擎 vs 朴素版）+ R2 离线回放。
+- **有余力再做 / Future Work**：两次运行澄清（`NEEDS_CLARIFICATION` / `parent_run_id`）、四动作修复、复杂重规划与不可行评测、熔断 C4、Saga 补偿、R1 回放、心跳租约、48 题全矩阵。
+- **评测口径**：`duplicate_side_effects` 按产生了写入的 `(run_id, step_id)` 统计，结合 `generated_report` 行数与磁盘文件一致性判断，不按“每个 run 恰 1 行”统计。
 
 ### 当前进度
 
@@ -15,7 +26,7 @@
 | 依赖与数据库 / LLM 配置 | ✅ |
 | `PlanSpec` / `StepSpec` 与 JSON 解析 | ✅ |
 | G1：真实 LLM 返回可解析计划 | ✅ 2026-11-17 |
-| `PlanParser` / `PlanValidator` L0–L3 + 20 个夹具 | ✅ 2026-11-22 |
+| `PlanParser` / `PlanValidator` L0–L3 + 23 个夹具（8 合法 + 15 非法） | ✅ 2026-11-22 / 2026-12-09 |
 | `ScriptedPlanner` | ✅ 2026-11-23 |
 | `Tool` / `ToolRegistry` 工具契约 | ✅ 2026-11-23 |
 | 最小顺序执行器（静态参数） | ✅ 2026-11-24 |
@@ -40,7 +51,11 @@
 | P1-5a：20 个脚本计划端到端 | ✅ 2026-12-09 |
 | P1-5b：15 个非法计划 100% 拒绝 | ✅ 2026-12-09 |
 | P1-5c：路径白名单与集成回归 | ✅ 2026-12-09 |
-| P2 LLM 修复重试、录制回放、静态页面、评测 | ⏳ |
+| P2-0：5 个契约问题修复（重复依赖、L3 路径引用/读写白名单、`file_reader` 返回结构、`rank_anime` 空列表、`plan` 可为空） | ⏳ |
+| P2 / G2：真实 LLM 端到端、`llm_call` 落库、只读详情页 | ⏳ |
+| P3 / G3：`writer` 崩溃窗口恢复、`tool_invocation` 幂等、`halt(137)` 续跑 | ⏳ |
+| P5：12–20 个代表性任务对照评测 + R2 离线回放 | ⏳ |
+| Future Work：澄清、四动作修复、熔断、Saga、R1、48 题全矩阵 | ⏸ 暂不实现 |
 
 ## 技术栈
 
