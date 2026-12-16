@@ -14,7 +14,7 @@ import com.kl.agent.plan.PlanSpec;
  * @param prompt       用户原始任务描述
  * @param plannerMode  规划器模式
  * @param status       运行最终状态
- * @param plan         本次运行使用的结构化计划
+ * @param plan         本次运行使用的结构化计划；规划前置状态或规划失败时可为 null
  * @param finalOutput  最终输出，失败时可为空
  * @param errorMessage 失败说明，成功时为 null
  * @param createdAt    运行创建时间
@@ -40,7 +40,6 @@ public record RunDetail(
             throw new IllegalArgumentException("runId 不能为空");
         }
         Objects.requireNonNull(status, "status");
-        plan = Objects.requireNonNull(plan, "plan");
         steps = List.copyOf(steps);
     }
 }

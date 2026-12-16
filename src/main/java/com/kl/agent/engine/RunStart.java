@@ -12,7 +12,7 @@ import com.kl.agent.plan.PlanSpec;
  * @param prompt      用户原始任务描述
  * @param plannerMode 规划器模式，如 SCRIPTED / LLM
  * @param status      初始运行状态
- * @param plan        校验通过的结构化计划
+ * @param plan        结构化计划；规划前置状态（CREATED/PLANNING 等）可为 null
  */
 public record RunStart(
         String runId,
@@ -37,6 +37,5 @@ public record RunStart(
             throw new IllegalArgumentException("plannerMode 不能为空");
         }
         Objects.requireNonNull(status, "status");
-        Objects.requireNonNull(plan, "plan");
     }
 }

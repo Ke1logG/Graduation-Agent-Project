@@ -45,7 +45,9 @@ final class PathGuard {
         }
 
         Path target = workspace.resolve(relative).normalize();
-        boolean allowed = allowedRoots.stream().anyMatch(target::startsWith);
+        // 必须落在白名单目录内，且不能恰好等于目录本身（必须是目录下的文件路径）
+        boolean allowed = allowedRoots.stream().anyMatch(root ->
+                target.startsWith(root) && !target.equals(root));
         if (!allowed) {
             throw new IllegalArgumentException("路径不在白名单内: " + rawPath);
         }

@@ -137,14 +137,4 @@ final class AnimeToolArguments {
         }
         return List.copyOf(result);
     }
-
-    static List<Integer> optionalIntList(Map<String, Object> args,
-                                         String name,
-                                         int maxSize) {
-        Objects.requireNonNull(args, "args");
-        if (args.get(name) == null) {
-            return List.of();
-        }
-        return requireIntList(args, name, 1, maxSize);
-    }
 }

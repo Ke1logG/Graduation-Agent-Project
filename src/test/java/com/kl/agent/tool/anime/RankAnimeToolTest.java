@@ -50,7 +50,7 @@ class RankAnimeToolTest {
     }
 
     /**
-     * 测试3：非法排序字段、排序方向、id 列表被拒绝
+     * 测试3：非法排序字段、排序方向和 id 列表类型被拒绝
      */
     @Test
     void rejectsInvalidArguments() {
@@ -64,9 +64,22 @@ class RankAnimeToolTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("order");
 
-        assertThatThrownBy(() -> tool.execute(Map.of("animeIds", List.of())))
+        assertThatThrownBy(() -> tool.execute(Map.of("animeIds", "not-a-list")))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("animeIds");
+    }
+
+    /**
+     * 测试4：显式传入空列表表示上游没有候选，直接返回空结果而不是报错
+     */
+    @Test
+    void returnsEmptyResultForExplicitEmptyIds() {
+        RankAnimeTool tool = new RankAnimeTool(fakeRepository());
+
+        Map<?, ?> result = (Map<?, ?>) tool.execute(Map.of("animeIds", List.of()));
+
+        assertThat((List<?>) result.get("items")).isEmpty();
+        assertThat(result.get("count")).isEqualTo(0);
     }
 
     private FakeAnimeQueryRepository fakeRepository() {

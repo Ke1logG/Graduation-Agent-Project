@@ -1,10 +1,13 @@
 package com.kl.agent.engine;
 
+import java.util.HashSet;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import com.kl.agent.plan.PlanSpec;
 import com.kl.agent.plan.PlanValidator;
+import com.kl.agent.plan.StepSpec;
 import com.kl.agent.plan.ValidationResult;
 
 /**
@@ -69,18 +72,45 @@ public final class WorkflowRunService {
         runRepository.createRun(new RunStart(
                 runId, traceId, prompt, plannerMode,
                 RunStatus.EXECUTING, plan));
-        runRepository.insertPlanSteps(runId, plan);
 
-        ExecutionResult result = executor.execute(plan);
-        for (StepResult stepResult : result.steps()) {
-            runRepository.updateStepResult(runId, stepResult);
+        boolean failed = false;
+        Object finalOutput = null;
+        String errorMessage = null;
+        Set<String> persistedSteps = new HashSet<>();
+
+        try {
+            runRepository.insertPlanSteps(runId, plan);
+
+            ExecutionResult result = executor.execute(plan);
+            for (StepResult stepResult : result.steps()) {
+                runRepository.updateStepResult(runId, stepResult);
+                persistedSteps.add(stepResult.stepId());
+            }
+            finalOutput = result.outputs();
+            errorMessage = result.errorMessage();
+            failed = !result.success();
+        } catch (RuntimeException e) {
+            // 执行前/执行中的未预期异常也要收口为 FAILED，不能把 run 留在 EXECUTING
+            failed = true;
+            errorMessage = e.getMessage() == null
+                    ? e.getClass().getSimpleName()
+                    : e.getMessage();
         }
 
-        RunStatus finalStatus = result.success()
-                ? RunStatus.SUCCEEDED
-                : RunStatus.FAILED;
-        runRepository.finishRun(
-                runId, finalStatus, result.outputs(), result.errorMessage());
+        // 兜底：没有拿到执行结果的步骤统一标为 SKIPPED，避免 step_run 残留 PENDING
+        for (StepSpec step : plan.steps()) {
+            if (!persistedSteps.contains(step.id())) {
+                try {
+                    runRepository.updateStepResult(
+                            runId, StepResult.skipped(step.id()));
+                } catch (RuntimeException ignored) {
+                    // 仓储本身不可用时继续尝试收口 run
+                }
+            }
+        }
+
+        RunStatus finalStatus = failed ? RunStatus.FAILED : RunStatus.SUCCEEDED;
+        runRepository.finishRun(runId, finalStatus, finalOutput, errorMessage);
 
         return runRepository.findRun(runId)
                 .orElseThrow(() -> new IllegalStateException(

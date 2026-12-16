@@ -196,7 +196,7 @@ public final class PlanValidator {
     }
 
     /**
-     * L2：依赖列表类型、依赖存在、自依赖。
+     * L2：依赖列表类型、重复依赖、依赖存在、自依赖。
      */
     private void validateDependencies(StepSpec step, Map<String, StepSpec> stepsById,
                                       List<PlanError> errors) {
@@ -207,12 +207,20 @@ public final class PlanValidator {
             return;
         }
 
-        //校验每个依赖没有空id，不依赖自身，依赖的步骤合法存在
+        //校验每个依赖没有空id、不重复、不依赖自身，且依赖的步骤合法存在
+        Set<String> seen = new HashSet<>();
         for (String dependency : step.dependsOn()) {
             if (isBlank(dependency)) {
                 add(errors, PlanErrorCode.UNKNOWN_DEPENDENCY, step.id(),
                         "dependsOn 中存在空 id");
-            } else if (dependency.equals(step.id())) {
+                continue;
+            }
+            if (!seen.add(dependency)) {
+                add(errors, PlanErrorCode.DUPLICATE_DEPENDENCY, step.id(),
+                        "依赖重复: " + dependency);
+                continue;
+            }
+            if (dependency.equals(step.id())) {
                 add(errors, PlanErrorCode.SELF_DEPENDENCY, step.id(),
                         "步骤不能依赖自身: " + dependency);
             } else if (!stepsById.containsKey(dependency)) {
@@ -366,8 +374,9 @@ public final class PlanValidator {
         }
 
         //校验path参数类型为字符串，如果是字符串，交给validatePath方法进一步检查（之前L1校验过参数类型，所以不是字符串这里也不报错，避免重复）
+        //整串 $sN.xxx 引用在计划期只是字符串，运行期才解析，这里跳过静态前缀检查
         Object pathValue = args.get("path");
-        if (pathValue instanceof String path) {
+        if (pathValue instanceof String path && !isFullReference(path)) {
             validatePath(step, path, errors);
         }
 
@@ -404,7 +413,11 @@ public final class PlanValidator {
             }
         }
 
-        boolean allowed = policy.allowedPathPrefixes().stream()
+        // 写入工具只允许 runs/；其他带 path 的工具（file_reader）按读白名单检查
+        Set<String> allowedPrefixes = "writer".equals(step.tool())
+                ? policy.allowedWritePathPrefixes()
+                : policy.allowedReadPathPrefixes();
+        boolean allowed = allowedPrefixes.stream()
                 .anyMatch(normalized::startsWith);
         if (!allowed) {
             add(errors, PlanErrorCode.UNSAFE_PATH, step.id(),

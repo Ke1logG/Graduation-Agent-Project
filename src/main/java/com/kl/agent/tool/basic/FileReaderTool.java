@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
@@ -15,7 +16,8 @@ import tools.jackson.databind.ObjectMapper;
 /**
  * 文件读取工具：只允许读取 data/demo/ 或 runs/。
  *
- * <p>纯文本返回字符串；.json 文件解析成 Map/List 等对象。</p>
+ * <p>统一返回 {path, content, size}：纯文本的 content 是字符串，
+ * .json 文件的 content 是解析后的 Map/List 等对象，方便下游用 $sN.content 引用。</p>
  */
 public final class FileReaderTool implements Tool {
 
@@ -41,10 +43,18 @@ public final class FileReaderTool implements Tool {
 
         try {
             String text = Files.readString(target, StandardCharsets.UTF_8);
+            Object content;
             if (rawPath.toLowerCase(Locale.ROOT).endsWith(".json")) {
-                return objectMapper.readValue(text, Object.class);
+                content = objectMapper.readValue(text, Object.class);
+            } else {
+                content = text;
             }
-            return text;
+
+            Map<String, Object> result = new LinkedHashMap<>();
+            result.put("path", rawPath);
+            result.put("content", content);
+            result.put("size", text.getBytes(StandardCharsets.UTF_8).length);
+            return result;
         } catch (IOException e) {
             throw new IllegalArgumentException("读取文件失败: " + rawPath, e);
         } catch (JacksonException e) {

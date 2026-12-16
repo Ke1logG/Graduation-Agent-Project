@@ -35,24 +35,24 @@ class WriterToolTest {
     }
 
     /**
-     * 测试2：在 data/demo/ 下把 Map 序列化成 JSON
+     * 测试2：在 runs/ 下把 Map 序列化成 JSON
      */
     @Test
-    void writesJsonValueUnderDemoPath() throws Exception {
+    void writesJsonValueUnderAllowedPath() throws Exception {
         WriterTool tool = new WriterTool(workspace, objectMapper);
 
         tool.execute(Map.of(
-                "path", "data/demo/out.json",
+                "path", "runs/out.json",
                 "content", Map.of("score", 9.29)));
 
         Map<?, ?> parsed = objectMapper.readValue(
-                Files.readString(workspace.resolve("data/demo/out.json")),
+                Files.readString(workspace.resolve("runs/out.json")),
                 Map.class);
         assertThat(parsed.get("score")).isEqualTo(9.29);
     }
 
     /**
-     * 测试3：绝对路径和路径穿越被拒绝
+     * 测试3：绝对路径、路径穿越、白名单外目录、data/demo 和目录本身被拒绝
      */
     @Test
     void rejectsUnsafePaths() {
@@ -66,6 +66,20 @@ class WriterToolTest {
 
         assertThatThrownBy(() -> tool.execute(Map.of(
                 "path", "tmp/out.txt",
+                "content", "x")))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("白名单");
+
+        // writer 只能写 runs/，不能污染 data/demo/ 输入目录
+        assertThatThrownBy(() -> tool.execute(Map.of(
+                "path", "data/demo/out.json",
+                "content", "x")))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("白名单");
+
+        // 恰好等于目录本身不是合法文件路径
+        assertThatThrownBy(() -> tool.execute(Map.of(
+                "path", "runs",
                 "content", "x")))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("白名单");

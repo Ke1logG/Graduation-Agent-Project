@@ -19,7 +19,7 @@ class FileReaderToolTest {
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     /**
-     * 测试1：读取纯文本文件
+     * 测试1：读取纯文本文件，返回 {path, content, size}
      */
     @Test
     void readsTextFile() throws Exception {
@@ -29,12 +29,16 @@ class FileReaderToolTest {
 
         FileReaderTool tool = new FileReaderTool(workspace, objectMapper);
 
-        assertThat(tool.execute(Map.of("path", "data/demo/task_input.txt")))
-                .isEqualTo("hello");
+        Map<?, ?> result = (Map<?, ?>) tool.execute(
+                Map.of("path", "data/demo/task_input.txt"));
+
+        assertThat(result.get("path")).isEqualTo("data/demo/task_input.txt");
+        assertThat(result.get("content")).isEqualTo("hello");
+        assertThat(result.get("size")).isEqualTo(5);
     }
 
     /**
-     * 测试2：读取 JSON 文件并解析成对象
+     * 测试2：读取 JSON 文件并把解析后的对象放进 content
      */
     @Test
     void parsesJsonFile() throws Exception {
@@ -44,10 +48,11 @@ class FileReaderToolTest {
 
         FileReaderTool tool = new FileReaderTool(workspace, objectMapper);
 
-        Object result = tool.execute(Map.of("path", "data/demo/anime_ids.json"));
+        Map<?, ?> result = (Map<?, ?>) tool.execute(
+                Map.of("path", "data/demo/anime_ids.json"));
 
-        assertThat(result).isInstanceOf(List.class);
-        List<?> ids = (List<?>) result;
+        assertThat(result.get("content")).isInstanceOf(List.class);
+        List<?> ids = (List<?>) result.get("content");
         assertThat(ids).hasSize(3);
         assertThat(ids.get(0)).isEqualTo(1);
         assertThat(ids.get(1)).isEqualTo(2);
@@ -96,17 +101,24 @@ class FileReaderToolTest {
     }
 
     /**
-     * 测试5：仓库内的 demo 文件可被读取
+     * 测试5：仓库内的 demo 文件可被读取，且恰好等于白名单目录本身的路径被拒绝
      */
     @Test
     void readsRepositoryDemoFiles() {
         FileReaderTool tool = new FileReaderTool(Path.of("."), objectMapper);
 
-        assertThat(tool.execute(Map.of("path", "data/demo/anime_ids.json")))
-                .isInstanceOf(List.class);
-        assertThat(tool.execute(Map.of("path", "data/demo/task_input.txt")))
-                .isInstanceOf(String.class)
-                .asString()
-                .contains("Find high-rated anime");
+        Map<?, ?> ids = (Map<?, ?>) tool.execute(
+                Map.of("path", "data/demo/anime_ids.json"));
+        assertThat(ids.get("content")).isInstanceOf(List.class);
+
+        Map<?, ?> text = (Map<?, ?>) tool.execute(
+                Map.of("path", "data/demo/task_input.txt"));
+        assertThat(text.get("content")).isInstanceOf(String.class);
+        assertThat((String) text.get("content")).contains("Find high-rated anime");
+
+        // 目录本身不是可读取的文件
+        assertThatThrownBy(() -> tool.execute(Map.of("path", "data/demo")))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("白名单");
     }
 }

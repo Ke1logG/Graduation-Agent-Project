@@ -108,10 +108,52 @@ class PlanValidatorTest {
         assertHasError(writerPlan("runs/../secret.json"), PlanErrorCode.UNSAFE_PATH);
     }
 
-    /** L3 路径白名单：相对路径但不在允许前缀（runs/、data/demo/）内应报 UNSAFE_PATH。 */
+    /** L3 路径白名单：相对路径但不在 writer 允许前缀 runs/ 内应报 UNSAFE_PATH。 */
     @Test
     void rejectsPathOutsideAllowlist() {
         assertHasError(writerPlan("tmp/out.json"), PlanErrorCode.UNSAFE_PATH);
+    }
+
+    /** L3 路径白名单：writer 不允许写入 data/demo/ 输入目录。 */
+    @Test
+    void rejectsWriterPathUnderDemo() {
+        assertHasError(writerPlan("data/demo/out.json"), PlanErrorCode.UNSAFE_PATH);
+    }
+
+    /** L3 路径白名单：file_reader 可以读取 data/demo/ 下的文件。 */
+    @Test
+    void acceptsReaderPathUnderDemo() {
+        PlanSpec plan = new PlanSpec("read demo", List.of(new StepSpec(
+                "s1", "file_reader",
+                Map.of("path", "data/demo/anime_ids.json"),
+                List.of())));
+
+        assertThat(validator.validate(plan).errors()).isEmpty();
+    }
+
+    /** L3 路径白名单：整串 $sN 路径引用在计划期无法判断前缀，应放行给运行期检查。 */
+    @Test
+    void acceptsReferencePathArgument() {
+        PlanSpec plan = new PlanSpec("dynamic path", List.of(
+                new StepSpec("s1", "calculator",
+                        Map.of("expression", "1 + 1"), List.of()),
+                new StepSpec("s2", "writer",
+                        Map.of("path", "$s1.path", "content", "value"),
+                        List.of("s1"))));
+
+        assertThat(validator.validate(plan).errors()).isEmpty();
+    }
+
+    /** L2：重复依赖应报 DUPLICATE_DEPENDENCY，与 StepGraph 的规则保持一致。 */
+    @Test
+    void rejectsDuplicateDependencies() {
+        PlanSpec plan = new PlanSpec("duplicate dependency", List.of(
+                new StepSpec("s1", "calculator",
+                        Map.of("expression", "1 + 1"), List.of()),
+                new StepSpec("s2", "calculator",
+                        Map.of("expression", "2 + 2"), List.of("s1", "s1"))));
+
+        assertHasError(plan, PlanErrorCode.DUPLICATE_DEPENDENCY);
     }
 
     /** L3 路径白名单：data/demo-evil 不是 data/demo 的子目录，前缀相似也不放行。 */

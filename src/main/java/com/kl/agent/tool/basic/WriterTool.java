@@ -14,13 +14,13 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * 文件写入工具：只允许写入 runs/ 或 data/demo/。
+ * 文件写入工具：只允许写入 runs/。
  *
  * <p>使用临时文件 + 原子替换，降低进程中断留下半截文件的风险。</p>
  */
 public final class WriterTool implements Tool {
 
-    private static final String[] ALLOWED_PREFIXES = {"runs", "data/demo"};
+    private static final String[] ALLOWED_PREFIXES = {"runs"};
 
     private final PathGuard pathGuard;
     private final ObjectMapper objectMapper;

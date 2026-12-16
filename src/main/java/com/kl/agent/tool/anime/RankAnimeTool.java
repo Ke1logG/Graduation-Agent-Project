@@ -35,9 +35,19 @@ public final class RankAnimeTool implements Tool {
 
     @Override
     public Object execute(Map<String, Object> args) {
-        List<Integer> rawIds = AnimeToolArguments.optionalIntList(
-                args, "animeIds", MAX_IDS);
-        List<Integer> animeIds = List.copyOf(new LinkedHashSet<>(rawIds));
+        // 未传 animeIds 表示全表排行；显式传空列表表示上游没有候选，直接返回空结果
+        Object rawIds = args.get("animeIds");
+        List<Integer> animeIds;
+        if (rawIds == null) {
+            animeIds = List.of();
+        } else {
+            List<Integer> requested = AnimeToolArguments.requireIntList(
+                    args, "animeIds", 0, MAX_IDS);
+            animeIds = List.copyOf(new LinkedHashSet<>(requested));
+            if (animeIds.isEmpty()) {
+                return Map.of("items", List.of(), "count", 0);
+            }
+        }
 
         String sortBy = AnimeToolArguments.optionalString(args, "sortBy", "score");
         String order = AnimeToolArguments.optionalString(args, "order", "desc")
