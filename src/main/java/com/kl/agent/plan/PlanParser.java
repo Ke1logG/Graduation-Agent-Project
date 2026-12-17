@@ -31,7 +31,8 @@ public final class PlanParser {
     }
 
     /**
-     * 容忍模型返回 Markdown 围栏或前后说明；只截取最外层 JSON。
+     * 容忍模型返回 Markdown 围栏或前后说明；从第一个 '{' 起按括号配平截取最外层 JSON，
+     * 扫描时跳过字符串内部的括号和转义字符，避免把 JSON 后面的说明也截进来。
      */
     String extractJson(String raw) {
         if (raw == null || raw.isBlank()) {
@@ -52,11 +53,37 @@ public final class PlanParser {
         }
 
         int start = text.indexOf('{');
-        int end = text.lastIndexOf('}');
-        if (start < 0 || end <= start) {
+        if (start < 0) {
             throw new PlanParseException("响应中没有完整的 JSON 对象");
         }
 
-        return text.substring(start, end + 1).trim();
+        int depth = 0;
+        boolean inString = false;
+        boolean escaped = false;
+        for (int i = start; i < text.length(); i++) {
+            char ch = text.charAt(i);
+            if (inString) {
+                if (escaped) {
+                    escaped = false;
+                } else if (ch == '\\') {
+                    escaped = true;
+                } else if (ch == '"') {
+                    inString = false;
+                }
+                continue;
+            }
+            if (ch == '"') {
+                inString = true;
+            } else if (ch == '{') {
+                depth++;
+            } else if (ch == '}') {
+                depth--;
+                if (depth == 0) {
+                    return text.substring(start, i + 1).trim();
+                }
+            }
+        }
+
+        throw new PlanParseException("响应中没有完整的 JSON 对象");
     }
 }

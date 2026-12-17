@@ -16,34 +16,40 @@ public final class DefaultToolCatalog implements ToolCatalog {
 
     private static final List<ToolDefinition> DEFINITIONS = List.of(
             definition("search_anime",
-                    "按标题搜索动画，返回 {items: [{id, title, score, ...}]}。",
+                    "按标题搜索动画，返回 {items: [{id, title, score, ...}], count: number}。",
                     Map.of("query", String.class, "limit", Number.class),
                     "query"),
             definition("get_anime_detail",
-                    "按动画 id 获取详情，包括题材和制作公司。",
+                    "按动画 id 获取详情，返回 {id, title, score, ..., genres: [string], studios: [string]}。",
                     Map.of("animeId", Number.class),
                     "animeId"),
             definition("filter_anime",
-                    "按题材、类型、年份、评分、集数筛选动画。",
+                    "按题材、类型、年份、评分、集数筛选动画，"
+                            + "返回 {items: [...], ids: [number], count: number}。",
                     Map.of("genre", String.class, "type", String.class,
                             "minYear", Number.class, "minScore", Number.class,
                             "maxEpisodes", Number.class, "limit", Number.class)),
             definition("rank_anime",
-                    "按指定指标排序；sortBy 只能是 score、members、startYear、episodes、rank、popularity。",
+                    "按指定指标排序；sortBy 只能是 score、members、startYear、episodes、rank、popularity；"
+                            + "返回 {items: [...], count: number}。",
                     Map.of("animeIds", List.class, "sortBy", String.class,
                             "order", String.class, "limit", Number.class)),
             definition("compare_anime",
-                    "比较多部动画的评分、集数、年份等字段。",
+                    "比较多部动画的评分、集数、年份等字段，"
+                            + "返回 {items: [...], count: number, missingIds: [number]}。",
                     Map.of("animeIds", List.class),
                     "animeIds"),
             definition("calculator",
-                    "计算四则运算表达式，支持 + - * / 和括号。",
+                    "计算四则运算表达式，支持 + - * / 和括号；"
+                            + "返回 {expression: string, value: number}。",
                     Map.of("expression", String.class),
                     "expression"),
             definition("writer",
                     "把内容写入文件；path 必须以 " + AllowedPaths.RUNS_DIR
                             + "/ 开头并指向具体文件（如 " + AllowedPaths.RUNS_DIR
-                            + "/out.json）；content 可以是普通文本或 $sN 引用字符串，不要直接写 JSON 对象。",
+                            + "/result.json）；"
+                            + "content 可以是普通文本或 $sN 引用字符串，不要直接写 JSON 对象；"
+                            + "返回 {written: boolean, path: string, bytes: number}。",
                     Map.of("path", String.class, "content", String.class),
                     "path", "content"),
             definition("file_reader",

@@ -41,6 +41,27 @@ class PlanPromptBuilderTest {
     }
 
     /**
+     * 测试1b：提示词必须说明各工具的返回字段、引用方式和路径示例
+     */
+    @Test
+    void containsToolOutputContractsAndPathExamples() {
+        String prompt = promptForDefaultCatalog();
+
+        assertThat(prompt)
+                .contains("ids: [number]")
+                .contains("value: number")
+                .contains("content")
+                .contains("$s1.ids")
+                .contains("$s1.value")
+                .contains("$s1.content")
+                .contains("runs/result.json")
+                .contains("runs/top5.json")
+                .contains("data/demo/")
+                .contains("filter_anime 的 type")
+                .contains("\"path\": \"runs/top5.json\"");
+    }
+
+    /**
      * 测试2：明确要求模型只输出 JSON，避免解析器处理自然语言
      */
     @Test
@@ -72,8 +93,8 @@ class PlanPromptBuilderTest {
                 .contains("- echo: 回显文本。")
                 .contains("{\"text\": string}")
                 .contains("required: text")
-                .doesNotContain("search_anime")
-                .doesNotContain("writer");
+                .doesNotContain("- search_anime:")
+                .doesNotContain("- writer:");
     }
 
     private String promptForDefaultCatalog() {

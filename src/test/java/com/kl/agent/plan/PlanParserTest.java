@@ -74,6 +74,36 @@ class PlanParserTest {
     }
 
     @Test
+    void ignoresTrailingProseWithBraces() {
+        // 旧的 lastIndexOf('}') 会把说明里的 } 截进来；括号配平后只取第一个完整 JSON
+        PlanSpec plan = parser.parse("""
+                {"goal": "x", "steps": []}
+                说明：如果需要占位可以写 {} 或 {example}。
+                """);
+
+        assertThat(plan.goal()).isEqualTo("x");
+    }
+
+    @Test
+    void ignoresBracesInsideJsonStrings() {
+        // 字符串里的 { } 和转义引号不应影响括号配平
+        PlanSpec plan = parser.parse("""
+                {"goal": "use {braces} and \\"quoted}\\" text", "steps": []}
+                """);
+
+        assertThat(plan.goal()).isEqualTo("use {braces} and \"quoted}\" text");
+    }
+
+    @Test
+    void rejectsTruncatedNestedObject() {
+        assertThatThrownBy(() -> parser.parse("""
+                {"goal": "x", "steps": [{"id": "s1", "tool": "calculator"
+                """))
+                .isInstanceOf(PlanParseException.class)
+                .hasMessageContaining("响应中没有完整的 JSON 对象");
+    }
+
+    @Test
     void wrapsJacksonErrorsAsParseException() {
         // 花括号完整、能通过 extractJson；但 steps 元素不是对象，Jackson 反序列化失败，
         // 用来覆盖 PlanParser 里包装 Jackson 异常的 catch 分支
