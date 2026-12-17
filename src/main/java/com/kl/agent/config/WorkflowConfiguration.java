@@ -7,7 +7,9 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import tools.jackson.databind.ObjectMapper;
 
+import com.kl.agent.engine.JdbcLlmCallRepository;
 import com.kl.agent.engine.JdbcRunRepository;
+import com.kl.agent.engine.LlmCallRepository;
 import com.kl.agent.engine.ParallelExecutor;
 import com.kl.agent.engine.RunRepository;
 import com.kl.agent.engine.StepRunner;
@@ -35,6 +37,11 @@ public class WorkflowConfiguration {
     public RunRepository runRepository(JdbcClient jdbcClient,
                                        ObjectMapper objectMapper) {
         return new JdbcRunRepository(jdbcClient, objectMapper);
+    }
+
+    @Bean
+    public LlmCallRepository llmCallRepository(JdbcClient jdbcClient) {
+        return new JdbcLlmCallRepository(jdbcClient);
     }
 
     @Bean
