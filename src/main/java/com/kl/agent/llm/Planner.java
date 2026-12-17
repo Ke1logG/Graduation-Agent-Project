@@ -1,7 +1,5 @@
 package com.kl.agent.llm;
 
-import com.kl.agent.plan.PlanSpec;
-
 /**
  * 规划器抽象：把任务目标转换为结构化计划。
  *
@@ -10,5 +8,8 @@ import com.kl.agent.plan.PlanSpec;
 @FunctionalInterface
 public interface Planner {
 
-    PlanSpec plan(String goal);
+    /**
+     * 规划任务，返回结构化计划及模型调用元数据（供 llm_call 落库、成本计量和回放使用）。
+     */
+    PlanningResult plan(String goal);
 }

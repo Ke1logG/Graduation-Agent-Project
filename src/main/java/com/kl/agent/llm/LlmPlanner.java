@@ -31,17 +31,19 @@ public final class LlmPlanner implements Planner {
     }
 
     /**
-     * 调一次模型，把返回文本交给 PlanParser。
+     * 调一次模型，把返回文本交给 PlanParser，并保留原始响应和 token 用量。
      *
      * <p>解析失败原样抛出 PlanParseException，由上层决定是否做一次修复重规划。</p>
      */
     @Override
-    public PlanSpec plan(String goal) {
+    public PlanningResult plan(String goal) {
         if (goal == null || goal.isBlank()) {
             throw new IllegalArgumentException("goal 不能为空");
         }
 
+        //调用模型并解析成功后，把 LlmResponse 一并放进 PlanningResult 返回，不再丢弃原始响应和 token 元数据。
         LlmResponse response = llmClient.complete(systemPrompt, goal);
-        return planParser.parse(response.text());
+        PlanSpec plan = planParser.parse(response.text());
+        return new PlanningResult(plan, response);
     }
 }

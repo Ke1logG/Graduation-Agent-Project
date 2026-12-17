@@ -20,8 +20,13 @@ class ScriptedPlannerTest {
         PlanSpec fixedPlan = parser.parse(read("valid/two-step.json"));
         ScriptedPlanner planner = new ScriptedPlanner(fixedPlan);
 
-        assertThat(planner.plan("find an anime")).isSameAs(fixedPlan);
-        assertThat(planner.plan("another goal")).isSameAs(fixedPlan);
+        PlanningResult first = planner.plan("find an anime");
+        assertThat(first.plan()).isSameAs(fixedPlan);
+        assertThat(first.response()).isNull();
+
+        PlanningResult second = planner.plan("another goal");
+        assertThat(second.plan()).isSameAs(fixedPlan);
+        assertThat(second.response()).isNull();
     }
 
     @Test

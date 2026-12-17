@@ -25,7 +25,8 @@ class LlmPlannerTest {
         FakeLlmClient client = new FakeLlmClient(read("recordings/g1-plan-response.json"));
         LlmPlanner planner = new LlmPlanner(client, parser, new DefaultToolCatalog());
 
-        PlanSpec plan = planner.plan("Find the score of Sousou no Frieren");
+        PlanningResult result = planner.plan("Find the score of Sousou no Frieren");
+        PlanSpec plan = result.plan();
 
         assertThat(plan.goal()).isNotBlank();
         assertThat(plan.steps()).hasSize(2);
@@ -77,6 +78,26 @@ class LlmPlannerTest {
 
         assertThatThrownBy(() -> planner.plan("find an anime"))
                 .isInstanceOf(PlanParseException.class);
+    }
+
+    /**
+     * 测试5：规划结果保留原始响应、模型名和 token 用量
+     */
+    @Test
+    void keepsRawResponseAndTokenUsage() {
+        String raw = read("recordings/g1-plan-response.json");
+        LlmResponse response = new LlmResponse(raw, "qwen3.8-flash", 660, 524);
+        FakeLlmClient client = new FakeLlmClient(response);
+        LlmPlanner planner = new LlmPlanner(client, parser, new DefaultToolCatalog());
+
+        PlanningResult result = planner.plan("Find the score of Sousou no Frieren");
+
+        assertThat(result.plan().steps()).hasSize(2);
+        assertThat(result.response()).isNotNull();
+        assertThat(result.response().text()).isEqualTo(raw);
+        assertThat(result.response().model()).isEqualTo("qwen3.8-flash");
+        assertThat(result.response().promptTokens()).isEqualTo(660);
+        assertThat(result.response().completionTokens()).isEqualTo(524);
     }
 
     private String read(String fixture) {

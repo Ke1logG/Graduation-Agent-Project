@@ -4,6 +4,7 @@ import com.kl.agent.plan.PlanSpec;
 
 import java.util.Objects;
 
+
 /**
  * 脚本化规划器：忽略输入目标，始终返回构造时注入的固定计划。
  *
@@ -18,7 +19,8 @@ public final class ScriptedPlanner implements Planner {
     }
 
     @Override
-    public PlanSpec plan(String goal) {
-        return plan;
+    public PlanningResult plan(String goal) {
+        // 脚本规划器没有模型调用，元数据为空
+        return new PlanningResult(plan, null);
     }
 }

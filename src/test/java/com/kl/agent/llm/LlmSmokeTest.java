@@ -48,11 +48,12 @@ class LlmSmokeTest {
 
     @Test
     void returnsValidPlan() throws Exception {
-        RecordingLlmClient recording = new RecordingLlmClient(llmClient);
-        PlanSpec plan = new LlmPlanner(recording, planParser, toolCatalog).plan(USER_PROMPT);
+        PlanningResult planning = new LlmPlanner(llmClient, planParser, toolCatalog)
+                .plan(USER_PROMPT);
+        PlanSpec plan = planning.plan();
 
         LlmResponse response = Objects.requireNonNull(
-                recording.lastResponse(), "LLM 没有返回响应");
+                planning.response(), "LLM 没有返回响应");
         printAndSave(response);
 
         assertThat(plan.goal()).isNotBlank();
@@ -99,28 +100,5 @@ class LlmSmokeTest {
                 response.completionTokens(),
                 output.toAbsolutePath()
         );
-    }
-
-    /**
-     * 测试用装饰器：委托真实 LlmClient，同时保留最后一次响应。
-     */
-    private static final class RecordingLlmClient implements LlmClient {
-
-        private final LlmClient delegate;
-        private LlmResponse lastResponse;
-
-        private RecordingLlmClient(LlmClient delegate) {
-            this.delegate = Objects.requireNonNull(delegate, "delegate");
-        }
-
-        @Override
-        public LlmResponse complete(String systemPrompt, String userPrompt) {
-            lastResponse = delegate.complete(systemPrompt, userPrompt);
-            return lastResponse;
-        }
-
-        private LlmResponse lastResponse() {
-            return lastResponse;
-        }
     }
 }
