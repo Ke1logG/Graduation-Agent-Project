@@ -44,7 +44,8 @@ public final class ParallelExecutor {
     }
 
     /**
-     * 执行计划；非法图直接返回失败，不启动线程池。
+     * 执行计划；前置条件是计划已通过 PlanValidator 校验。
+     * 结构非法的计划不会在这里重复校验，若 PlanSpec 为空/无步骤则直接返回失败。
      */
     public ExecutionResult execute(PlanSpec plan) {
         if (plan == null || plan.steps() == null || plan.steps().isEmpty()) {

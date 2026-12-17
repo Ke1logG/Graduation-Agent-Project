@@ -58,9 +58,8 @@ public final class ToolInvoker {
 
         //如果在规定时间内没执行完，抛出超时异常
         } catch (TimeoutException e) {
-            //尝试中断线程两次（上游放弃）
+            // 上游放弃：cancel(true) 已负责中断执行虚拟线程
             task.cancel(true);
-            worker.interrupt();
             return ToolResult.failure(
                     ToolErrorType.TIMEOUT,
                     "工具执行超时: " + tool.name(),

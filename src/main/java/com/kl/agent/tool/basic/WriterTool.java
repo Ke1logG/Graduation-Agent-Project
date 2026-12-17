@@ -20,7 +20,7 @@ import tools.jackson.databind.ObjectMapper;
  */
 public final class WriterTool implements Tool {
 
-    private static final String[] ALLOWED_PREFIXES = {"runs"};
+    private static final String[] ALLOWED_PREFIXES = AllowedPaths.writeDirs();
 
     private final PathGuard pathGuard;
     private final ObjectMapper objectMapper;

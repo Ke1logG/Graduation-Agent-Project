@@ -117,7 +117,7 @@ class WorkflowRunServiceTest {
 
         assertThatThrownBy(() -> context.service().execute("duplicate", plan))
                 .isInstanceOf(InvalidPlanException.class)
-                .hasMessageContaining("依赖重复");
+                .hasMessageContaining("重复依赖");
 
         assertThat(context.repository().start()).isNull();
     }

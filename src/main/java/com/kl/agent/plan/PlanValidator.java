@@ -85,10 +85,10 @@ public final class PlanValidator {
 
         // 校验链：基础检查 → L1 → L2 → L3，所有错误一次性收集后返回
 
-        //调用方法拿到步骤映射哈希表
+        // 建立 stepId -> StepSpec 索引，同时检查空步骤、空 id 和重复 id
         Map<String, StepSpec> stepsById = collectSteps(plan.steps(), errors);
 
-        //遍历每一个步骤，进行工具，参数，依赖及L3额外政策的详细校验，如果遇到空步骤或空步骤id就跳过，防止空指针异常
+        //遍历每一个步骤，进行工具、参数、依赖及L3额外政策的详细校验，如果遇到空步骤或空步骤id就跳过，防止空指针异常
         for (StepSpec step : plan.steps()) {
             if (step == null || isBlank(step.id())) {
                 continue;
@@ -217,7 +217,7 @@ public final class PlanValidator {
             }
             if (!seen.add(dependency)) {
                 add(errors, PlanErrorCode.DUPLICATE_DEPENDENCY, step.id(),
-                        "依赖重复: " + dependency);
+                        "重复依赖: " + dependency);
                 continue;
             }
             if (dependency.equals(step.id())) {
@@ -225,7 +225,7 @@ public final class PlanValidator {
                         "步骤不能依赖自身: " + dependency);
             } else if (!stepsById.containsKey(dependency)) {
                 add(errors, PlanErrorCode.UNKNOWN_DEPENDENCY, step.id(),
-                        "依赖的步骤不存在: " + dependency);
+                        "依赖步骤不存在: " + dependency);
             }
         }
     }

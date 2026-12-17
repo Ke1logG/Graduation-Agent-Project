@@ -1,11 +1,7 @@
 package com.kl.agent.engine;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Deque;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -19,8 +15,11 @@ import com.kl.agent.plan.StepSpec;
 /**
  * 计划步骤的依赖图。
  *
- * <p>只保存拓扑关系和入度，不执行工具。构造时拒绝缺失依赖、重复依赖、
- * 自依赖、重复 step id 和环，保证后续调度器拿到的是合法 DAG。</p>
+ * <p>只负责构图：统计入度、建立反向依赖表、计算初始 ready 集合，不执行工具。</p>
+ *
+ * <p><b>前置条件：</b>传入的 {@link PlanSpec} 必须已通过
+ * {@link com.kl.agent.plan.PlanValidator} 校验（步骤 id 唯一、依赖存在且不重复、无环）。
+ * 结构校验只在 PlanValidator 一处做，这里不再重复。</p>
  */
 public final class StepGraph {
 
@@ -46,92 +45,34 @@ public final class StepGraph {
     }
 
     /**
-     * 从计划构建依赖图；非法图直接抛 IllegalArgumentException。
+     * 从已校验的计划构建依赖图。
      */
     public static StepGraph from(PlanSpec plan) {
-        //判空校验
         Objects.requireNonNull(plan, "plan");
-        if (plan.steps() == null) {
-            throw new IllegalArgumentException("steps 不能为空");
+
+        // 假设 plan 已通过 PlanValidator：步骤 id 唯一、依赖非空且存在
+        Map<String, StepSpec> steps = new LinkedHashMap<>();
+        for (StepSpec step : plan.steps()) {
+            steps.put(step.id(), step);
         }
 
-        //把步骤转成哈希映射表（跟之前检验的处理一样）
-        Map<String, StepSpec> steps = collectSteps(plan.steps());
-        //初始化空的入度表（全填 0）和依赖表（全填空列表）
         Map<String, Integer> indegrees = new LinkedHashMap<>();
         Map<String, List<String>> dependents = new LinkedHashMap<>();
-        //遍历初始化
         for (String id : steps.keySet()) {
             indegrees.put(id, 0);
             dependents.put(id, new ArrayList<>());
         }
 
-        //遍历步骤，记录步骤影响的下游步骤，完善入度
+        // 统计每个步骤的入度，并建立上游 -> 下游的反向依赖表
         for (StepSpec step : steps.values()) {
-            addDependencies(step, steps, indegrees, dependents);
+            for (String dependency : step.dependsOn()) {
+                indegrees.merge(step.id(), 1, Integer::sum);
+                dependents.get(dependency).add(step.id());
+            }
         }
 
-        //入度为0加入“准备好”表
         List<String> initialReady = initialReadySteps(steps, indegrees);
-        //判断有无环依赖
-        validateAcyclic(steps, indegrees, dependents);
-
         return new StepGraph(steps, indegrees, dependents, initialReady);
-    }
-
-    /**
-     * 把步骤转成哈希映射表（跟之前检验的处理一样）
-     */
-    private static Map<String, StepSpec> collectSteps(List<StepSpec> planSteps) {
-        Map<String, StepSpec> steps = new LinkedHashMap<>();
-        for (StepSpec step : planSteps) {
-            if (step == null) {
-                throw new IllegalArgumentException("存在空步骤");
-            }
-            if (isBlank(step.id())) {
-                throw new IllegalArgumentException("步骤 id 不能为空");
-            }
-            if (steps.putIfAbsent(step.id(), step) != null) {
-                throw new IllegalArgumentException("步骤 id 重复: " + step.id());
-            }
-        }
-        return steps;
-    }
-
-    private static void addDependencies(StepSpec step,
-                                        Map<String, StepSpec> steps,
-                                        Map<String, Integer> indegrees,
-                                        Map<String, List<String>> dependents) {
-        if (step.dependsOn() == null) {
-            throw new IllegalArgumentException("dependsOn 不能为空: " + step.id());
-        }
-
-        //依赖校验部分
-        Set<String> seen = new HashSet<>();
-        for (String dependency : step.dependsOn()) {
-            if (isBlank(dependency)) {
-                throw new IllegalArgumentException("依赖 id 不能为空: " + step.id());
-            }
-            // 比如 dependsOn 写了两次 "s1"
-            if (!seen.add(dependency)) {
-                throw new IllegalArgumentException(
-                        "重复依赖: " + step.id() + " -> " + dependency);
-            }
-            // 自己不能依赖自己
-            if (dependency.equals(step.id())) {
-                throw new IllegalArgumentException("步骤不能依赖自身: " + step.id());
-            }
-            // 依赖的任务必须存在
-            if (!steps.containsKey(dependency)) {
-                throw new IllegalArgumentException(
-                        "依赖步骤不存在: " + step.id() + " -> " + dependency);
-            }
-
-            //只要找到一个前置依赖，就把步骤的入度加 1
-            indegrees.merge(step.id(), 1, Integer::sum);
-            //建立下游关注表，方便上游依赖执行完后找到对应可能影响的下游操作
-            dependents.get(dependency).add(step.id());
-        }
     }
 
     /**
@@ -147,42 +88,6 @@ public final class StepGraph {
             }
         }
         return ready;
-    }
-
-    /**
-     * 用 Kahn 遍历做环检测；入度未归零的节点说明存在环。
-     */
-    private static void validateAcyclic(Map<String, StepSpec> steps,
-                                        Map<String, Integer> indegrees,
-                                        Map<String, List<String>> dependents) {
-        //创建入度副本
-        Map<String, Integer> remaining = new HashMap<>(indegrees);
-        //重新算入入度为0的节点
-        Deque<String> ready = new ArrayDeque<>();
-        for (String id : steps.keySet()) {
-            if (remaining.get(id) == 0) {
-                ready.add(id);
-            }
-        }
-
-        int visited = 0;
-        // 剥掉第一个节点
-        while (!ready.isEmpty()) {
-            String id = ready.removeFirst();
-            //记录剥掉的节点数
-            visited++;
-            //把依赖它的下游节点的入度减 1，如果减到 0 就入队
-            for (String dependent : dependents.get(id)) {
-                int left = remaining.merge(dependent, -1, Integer::sum);
-                if (left == 0) {
-                    ready.addLast(dependent);
-                }
-            }
-        }
-        //如果剥掉的节点数 < 总节点数，说明存在环（互相依赖，谁都不肯先死）
-        if (visited != steps.size()) {
-            throw new IllegalArgumentException("依赖图存在环");
-        }
     }
 
     public Optional<StepSpec> find(String stepId) {
@@ -210,9 +115,5 @@ public final class StepGraph {
 
     public List<String> initialReadyStepIds() {
         return initialReadyStepIds;
-    }
-
-    private static boolean isBlank(String value) {
-        return value == null || value.isBlank();
     }
 }

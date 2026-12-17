@@ -166,15 +166,11 @@ public final class JdbcAnimeQueryRepository implements AnimeQueryRepository {
                                           String sortBy,
                                           String order,
                                           int limit) {
-        String column = switch (sortBy) {
-            case "score" -> "a.score";
-            case "members" -> "a.members";
-            case "startYear" -> "a.start_year";
-            case "episodes" -> "a.episodes";
-            case "rank" -> "a.`rank`";
-            case "popularity" -> "a.popularity";
-            default -> throw new IllegalArgumentException("不支持的排序字段: " + sortBy);
-        };
+        // 排序字段名到 SQL 列的映射统一由 AnimeSortField 维护
+        String column = AnimeSortField.from(sortBy)
+                .map(AnimeSortField::sqlColumn)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "不支持的排序字段: " + sortBy));
         String direction = "asc".equalsIgnoreCase(order) ? "ASC" : "DESC";
 
         StringBuilder sql = new StringBuilder(BASE_SELECT);

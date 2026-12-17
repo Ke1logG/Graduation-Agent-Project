@@ -21,7 +21,7 @@ import tools.jackson.databind.ObjectMapper;
  */
 public final class FileReaderTool implements Tool {
 
-    private static final String[] ALLOWED_PREFIXES = {"data/demo", "runs"};
+    private static final String[] ALLOWED_PREFIXES = AllowedPaths.readDirs();
 
     private final PathGuard pathGuard;
     private final ObjectMapper objectMapper;

@@ -14,8 +14,6 @@ import com.kl.agent.tool.Tool;
  */
 public final class RankAnimeTool implements Tool {
 
-    private static final Set<String> SORT_FIELDS = Set.of(
-            "score", "members", "startYear", "episodes", "rank", "popularity");
     private static final Set<String> ORDERS = Set.of("asc", "desc");
 
     private static final int DEFAULT_LIMIT = 10;
@@ -55,7 +53,8 @@ public final class RankAnimeTool implements Tool {
         int limit = AnimeToolArguments.optionalBoundedInt(
                 args, "limit", DEFAULT_LIMIT, 1, MAX_LIMIT);
 
-        if (!SORT_FIELDS.contains(sortBy)) {
+        // 排序字段白名单统一由 AnimeSortField 维护
+        if (AnimeSortField.from(sortBy).isEmpty()) {
             throw new IllegalArgumentException("不支持的排序字段: " + sortBy);
         }
         if (!ORDERS.contains(order)) {

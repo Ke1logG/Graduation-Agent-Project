@@ -4,6 +4,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import com.kl.agent.tool.basic.AllowedPaths;
+
 /**
  * 当前项目的静态工具目录。
  *
@@ -39,12 +41,14 @@ public final class DefaultToolCatalog implements ToolCatalog {
                     Map.of("expression", String.class),
                     "expression"),
             definition("writer",
-                    "把内容写入文件；path 必须以 runs/ 开头并指向具体文件（如 runs/out.json）；"
-                            + "content 可以是普通文本或 $sN 引用字符串，不要直接写 JSON 对象。",
+                    "把内容写入文件；path 必须以 " + AllowedPaths.RUNS_DIR
+                            + "/ 开头并指向具体文件（如 " + AllowedPaths.RUNS_DIR
+                            + "/out.json）；content 可以是普通文本或 $sN 引用字符串，不要直接写 JSON 对象。",
                     Map.of("path", String.class, "content", String.class),
                     "path", "content"),
             definition("file_reader",
-                    "读取 data/demo/ 或 runs/ 下的文件，返回 {path, content, size}；"
+                    "读取 " + AllowedPaths.DEMO_DIR + "/ 或 " + AllowedPaths.RUNS_DIR
+                            + "/ 下的文件，返回 {path, content, size}；"
                             + "JSON 文件会解析后放入 content，下游可用 $sN.content 引用。",
                     Map.of("path", String.class),
                     "path")

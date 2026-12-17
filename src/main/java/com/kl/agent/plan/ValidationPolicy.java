@@ -3,6 +3,9 @@ package com.kl.agent.plan;
 import java.util.Objects;
 import java.util.Set;
 
+import com.kl.agent.tool.anime.AnimeSortField;
+import com.kl.agent.tool.basic.AllowedPaths;
+
 /**
  * L3 执行前策略：限制计划规模、读写路径和排序字段。
  *
@@ -33,9 +36,9 @@ public record ValidationPolicy(
     public static ValidationPolicy defaults() {
         return new ValidationPolicy(
                 20,
-                Set.of("runs/", "data/demo/"),
-                Set.of("runs/"),
-                Set.of("score", "members", "startYear", "episodes", "rank", "popularity")
+                AllowedPaths.readPathPrefixes(),
+                AllowedPaths.writePathPrefixes(),
+                AnimeSortField.allowedNames()
         );
     }
 }

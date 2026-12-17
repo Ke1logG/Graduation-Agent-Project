@@ -147,20 +147,16 @@ class ParallelExecutorTest {
     }
 
     /**
-     * 测试7：图非法或计划为空时直接返回失败，不启动执行
+     * 测试7：计划为空时直接返回失败，不启动执行。
+     * 非法 DAG 由 PlanValidator 拒绝，这里不再重复校验。
      */
     @Test
-    void rejectsInvalidOrEmptyPlan() {
+    void rejectsEmptyPlan() {
         ParallelExecutor executor = executor(2, tool("ok", args -> "ok"));
 
         ExecutionResult empty = executor.execute(new PlanSpec("empty", List.of()));
         assertThat(empty.success()).isFalse();
         assertThat(empty.errorMessage()).contains("没有步骤");
-
-        ExecutionResult invalid = executor.execute(plan(step("s1", "ok", "missing")));
-        assertThat(invalid.success()).isFalse();
-        assertThat(invalid.errorMessage()).contains("依赖步骤不存在");
-        assertThat(invalid.steps()).isEmpty();
     }
 
     private ParallelExecutor executor(int parallelism, Tool... tools) {
