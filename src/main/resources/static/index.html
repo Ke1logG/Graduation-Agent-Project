@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>运行详情 - Agent 工具编排引擎</title>
+    <style>
+        :root {
+            --bg: #f5f6f8;
+            --card: #ffffff;
+            --text: #1f2328;
+            --muted: #656d76;
+            --border: #d8dee4;
+            --ok: #1a7f37;
+            --fail: #cf222e;
+            --skip: #9a6700;
+            --run: #0969da;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            padding: 24px;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.5;
+        }
+        h1 { margin: 0 0 4px; font-size: 22px; }
+        h2 { margin: 0 0 12px; font-size: 16px; }
+        .subtitle { margin: 0; color: var(--muted); font-size: 13px; }
+        .query {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+            margin: 20px 0;
+        }
+        .query input {
+            width: 420px;
+            max-width: 100%;
+            padding: 8px 10px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font-size: 14px;
+        }
+        button {
+            padding: 8px 16px;
+            border: 0;
+            border-radius: 6px;
+            background: var(--run);
+            color: #fff;
+            font-size: 14px;
+            cursor: pointer;
+        }
+        button:hover { opacity: 0.9; }
+        a { color: var(--run); font-size: 13px; }
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 16px;
+        }
+        dl.summary {
+            display: grid;
+            grid-template-columns: 120px 1fr;
+            gap: 6px 12px;
+            margin: 0;
+            font-size: 14px;
+        }
+        dl.summary dt { color: var(--muted); }
+        dl.summary dd { margin: 0; word-break: break-all; }
+        pre {
+            margin: 0;
+            padding: 10px;
+            background: #f6f8fa;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            overflow-x: auto;
+            font-size: 12px;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+        .badge {
+            display: inline-block;
+            padding: 1px 8px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 600;
+            border: 1px solid currentColor;
+        }
+        .status-SUCCEEDED { color: var(--ok); }
+        .status-FAILED, .status-FAILED_FINAL { color: var(--fail); }
+        .status-SKIPPED, .status-FAILED_RETRYABLE { color: var(--skip); }
+        .status-PENDING, .status-READY, .status-RUNNING,
+        .status-EXECUTING, .status-PLANNING { color: var(--run); }
+        .status-UNKNOWN { color: var(--muted); }
+        .step {
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 12px;
+            margin-bottom: 10px;
+        }
+        .step:last-child { margin-bottom: 0; }
+        .step-head {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+        .step-head .id { font-weight: 600; }
+        .step-head .tool { color: var(--muted); }
+        .step-head .latency { color: var(--muted); font-size: 12px; }
+        .step-block { margin-top: 8px; }
+        .step-block .label {
+            color: var(--muted);
+            font-size: 12px;
+            margin-bottom: 4px;
+        }
+        .error-box {
+            padding: 10px 12px;
+            border-radius: 6px;
+            border: 1px solid #ffc1c1;
+            background: #fff0f0;
+            color: var(--fail);
+            white-space: pre-wrap;
+            word-break: break-word;
+            font-size: 13px;
+            margin-bottom: 16px;
+        }
+        .muted { color: var(--muted); font-size: 13px; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+<h1>运行详情</h1>
+<p class="subtitle">只读页面：查看一次运行的计划、步骤状态、错误、输出与耗时。</p>
+
+<section class="query">
+    <input id="runIdInput" placeholder="输入 runId，例如：从 POST /api/runs/from-goal 的响应中获取">
+    <button id="loadBtn" type="button">查询</button>
+    <a id="apiLink" href="#" target="_blank" rel="noopener" class="hidden">查看原始 JSON</a>
+</section>
+
+<div id="errorBox" class="error-box hidden"></div>
+
+<main id="content" class="hidden">
+    <section class="card">
+        <h2>基本信息</h2>
+        <dl id="summary" class="summary"></dl>
+    </section>
+
+    <section class="card">
+        <h2>计划（plan）</h2>
+        <pre id="planJson"></pre>
+    </section>
+
+    <section class="card">
+        <h2>步骤（steps）</h2>
+        <div id="steps"></div>
+    </section>
+
+    <section class="card">
+        <h2>最终输出（finalOutput）</h2>
+        <pre id="finalOutput"></pre>
+    </section>
+</main>
+
+<script>
+    const runIdInput = document.getElementById('runIdInput');
+    const loadBtn = document.getElementById('loadBtn');
+    const apiLink = document.getElementById('apiLink');
+    const errorBox = document.getElementById('errorBox');
+    const content = document.getElementById('content');
+    const summaryEl = document.getElementById('summary');
+    const planJson = document.getElementById('planJson');
+    const stepsEl = document.getElementById('steps');
+    const finalOutput = document.getElementById('finalOutput');
+
+    const KNOWN_STATUSES = new Set([
+        'SUCCEEDED', 'FAILED', 'FAILED_FINAL', 'FAILED_RETRYABLE',
+        'SKIPPED', 'PENDING', 'READY', 'RUNNING', 'COMPENSATED',
+        'CREATED', 'PLANNING', 'VALIDATING', 'EXECUTING', 'RECOVERING',
+        'NEEDS_CLARIFICATION', 'INFEASIBLE', 'ABORTED_BUDGET'
+    ]);
+
+    function el(tag, className, text) {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined && text !== null) node.textContent = text;
+        return node;
+    }
+
+    function badge(status) {
+        const safe = KNOWN_STATUSES.has(status) ? status : 'UNKNOWN';
+        return el('span', 'badge status-' + safe, status || '未知');
+    }
+
+    function pretty(value) {
+        if (value === null || value === undefined) return '（无）';
+        try {
+            return JSON.stringify(value, null, 2);
+        } catch (e) {
+            return String(value);
+        }
+    }
+
+    function showError(message) {
+        errorBox.textContent = message;
+        errorBox.classList.remove('hidden');
+        content.classList.add('hidden');
+        apiLink.classList.add('hidden');
+    }
+
+    function clearError() {
+        errorBox.classList.add('hidden');
+        errorBox.textContent = '';
+    }
+
+    function renderSummary(data) {
+        summaryEl.textContent = '';
+        const rows = [
+            ['runId', data.runId],
+            ['状态', null],
+            ['plannerMode', data.plannerMode],
+            ['prompt', data.prompt],
+            ['traceId', data.traceId],
+            ['createdAt', data.createdAt],
+            ['finishedAt', data.finishedAt || '（未结束）'],
+            ['errorMessage', data.errorMessage || '（无）']
+        ];
+        for (const [label, value] of rows) {
+            summaryEl.appendChild(el('dt', null, label));
+            const dd = el('dd');
+            if (label === '状态') {
+                dd.appendChild(badge(data.status));
+            } else {
+                dd.textContent = value === null || value === undefined ? '（无）' : String(value);
+            }
+            summaryEl.appendChild(dd);
+        }
+    }
+
+    function renderSteps(steps) {
+        stepsEl.textContent = '';
+        if (!steps || steps.length === 0) {
+            stepsEl.appendChild(el('p', 'muted', '（无步骤）'));
+            return;
+        }
+
+        for (const step of steps) {
+            const box = el('div', 'step');
+            const head = el('div', 'step-head');
+            head.appendChild(el('span', 'id', '#' + step.seq + ' ' + step.stepId));
+            head.appendChild(el('span', 'tool', step.toolName));
+            head.appendChild(badge(step.status));
+            head.appendChild(el('span', 'latency', '耗时 ' + (step.latencyMs ?? 0) + ' ms'));
+            box.appendChild(head);
+
+            const depends = (step.dependsOn && step.dependsOn.length > 0)
+                ? step.dependsOn.join(', ')
+                : '（无）';
+            box.appendChild(el('div', 'muted', 'dependsOn: ' + depends));
+
+            const argsBlock = el('div', 'step-block');
+            argsBlock.appendChild(el('div', 'label', '参数（args）'));
+            argsBlock.appendChild(el('pre', null, pretty(step.args)));
+            box.appendChild(argsBlock);
+
+            if (step.errorMessage || step.errorClass) {
+                const errBlock = el('div', 'step-block');
+                errBlock.appendChild(el('div', 'label', '错误'));
+                const text = [step.errorClass, step.errorMessage]
+                    .filter(Boolean)
+                    .join(' | ');
+                const err = el('div', 'error-box', text);
+                err.style.marginBottom = '0';
+                errBlock.appendChild(err);
+                box.appendChild(errBlock);
+            }
+
+            const outputBlock = el('div', 'step-block');
+            outputBlock.appendChild(el('div', 'label', '输出（output）'));
+            outputBlock.appendChild(el('pre', null, pretty(step.output)));
+            box.appendChild(outputBlock);
+
+            stepsEl.appendChild(box);
+        }
+    }
+
+    async function loadRun() {
+        const runId = runIdInput.value.trim();
+        if (!runId) {
+            showError('请输入 runId');
+            return;
+        }
+
+        clearError();
+        const url = '/api/runs/' + encodeURIComponent(runId);
+        apiLink.href = url;
+
+        let response;
+        try {
+            response = await fetch(url, { headers: { 'Accept': 'application/json' } });
+        } catch (e) {
+            showError('请求失败：' + e.message);
+            return;
+        }
+
+        if (response.status === 404) {
+            showError('未找到运行记录：' + runId);
+            return;
+        }
+        if (!response.ok) {
+            showError('查询失败：HTTP ' + response.status);
+            return;
+        }
+
+        let data;
+        try {
+            data = await response.json();
+        } catch (e) {
+            showError('响应不是合法 JSON：' + e.message);
+            return;
+        }
+
+        renderSummary(data);
+        planJson.textContent = data.plan
+            ? pretty(data.plan)
+            : '（无计划：规划失败或尚未生成）';
+        renderSteps(data.steps);
+        finalOutput.textContent = data.finalOutput === null || data.finalOutput === undefined
+            ? '（无最终输出）'
+            : pretty(data.finalOutput);
+
+        content.classList.remove('hidden');
+        apiLink.classList.remove('hidden');
+
+        // 把 runId 留在地址栏，方便刷新和分享
+        const nextUrl = new URL(window.location.href);
+        nextUrl.searchParams.set('runId', runId);
+        window.history.replaceState(null, '', nextUrl);
+    }
+
+    loadBtn.addEventListener('click', loadRun);
+    runIdInput.addEventListener('keydown', event => {
+        if (event.key === 'Enter') loadRun();
+    });
+
+    // 支持直接打开 /index.html?runId=xxx 自动查询
+    const initialRunId = new URLSearchParams(window.location.search).get('runId');
+    if (initialRunId) {
+        runIdInput.value = initialRunId;
+        loadRun();
+    }
+</script>
+</body>
+</html>

@@ -1,10 +1,12 @@
 package com.kl.agent.web;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -17,6 +19,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -165,6 +168,25 @@ class RunControllerTest {
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
 
         verify(runService, never()).executeFromGoal(anyString());
+    }
+
+    /**
+     * 测试8：只读静态详情页可以通过根路径访问，并包含关键展示区域
+     */
+    @Test
+    void servesReadOnlyRunDetailPage() throws Exception {
+        MvcResult result = mockMvc.perform(get("/index.html"))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        // MockMvc 默认按 ISO-8859-1 解析静态 html，这里显式按 UTF-8 解码
+        String html = new String(
+                result.getResponse().getContentAsByteArray(),
+                StandardCharsets.UTF_8);
+        assertThat(html)
+                .contains("运行详情")
+                .contains("计划（plan）")
+                .contains("步骤（steps）");
     }
 
     private RunDetail detail() {
