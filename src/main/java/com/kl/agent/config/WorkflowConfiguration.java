@@ -11,6 +11,7 @@ import com.kl.agent.engine.JdbcLlmCallRepository;
 import com.kl.agent.engine.JdbcRunRepository;
 import com.kl.agent.engine.LlmCallRepository;
 import com.kl.agent.engine.ParallelExecutor;
+import com.kl.agent.llm.Planner;
 import com.kl.agent.engine.RunRepository;
 import com.kl.agent.engine.StepRunner;
 import com.kl.agent.engine.WorkflowRunService;
@@ -54,8 +55,11 @@ public class WorkflowConfiguration {
     @Bean
     public WorkflowRunService workflowRunService(RunRepository runRepository,
                                                  PlanValidator planValidator,
-                                                 ParallelExecutor parallelExecutor) {
+                                                 ParallelExecutor parallelExecutor,
+                                                 Planner planner,
+                                                 LlmCallRepository llmCallRepository) {
         return new WorkflowRunService(
-                runRepository, planValidator, parallelExecutor);
+                runRepository, planValidator, parallelExecutor,
+                planner, llmCallRepository);
     }
 }

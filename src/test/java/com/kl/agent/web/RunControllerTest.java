@@ -137,6 +137,36 @@ class RunControllerTest {
         verify(runService, never()).execute(anyString(), any(PlanSpec.class));
     }
 
+    /**
+     * 测试6：POST /api/runs/from-goal 由 LLM 规划并执行，返回 201 和 runId
+     */
+    @Test
+    void createsRunFromGoal() throws Exception {
+        when(runService.executeFromGoal("calculate from goal")).thenReturn(detail());
+
+        mockMvc.perform(post("/api/runs/from-goal")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"goal\":\"calculate from goal\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", "/api/runs/run-1"))
+                .andExpect(jsonPath("$.runId").value("run-1"))
+                .andExpect(jsonPath("$.status").value("SUCCEEDED"));
+    }
+
+    /**
+     * 测试7：from-goal 的空 goal 在进入 service 前被校验拒绝
+     */
+    @Test
+    void rejectsBlankGoalForFromGoalEndpoint() throws Exception {
+        mockMvc.perform(post("/api/runs/from-goal")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"goal\":\"  \"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+
+        verify(runService, never()).executeFromGoal(anyString());
+    }
+
     private RunDetail detail() {
         PlanSpec plan = new PlanSpec("calculate", List.of(
                 new StepSpec("s1", "calculator",

@@ -44,6 +44,13 @@ public final class LlmPlanner implements Planner {
         //调用模型并解析成功后，把 LlmResponse 一并放进 PlanningResult 返回，不再丢弃原始响应和 token 元数据。
         LlmResponse response = llmClient.complete(systemPrompt, goal);
         PlanSpec plan = planParser.parse(response.text());
-        return new PlanningResult(plan, response);
+        return new PlanningResult(plan, response, requestText(systemPrompt, goal));
+    }
+
+    /**
+     * 把 system 提示词和用户目标拼成确定性请求文本，用于 llm_call 的 request_text/request_hash。
+     */
+    private static String requestText(String systemPrompt, String goal) {
+        return "system:\n" + systemPrompt + "\n\nuser:\n" + goal;
     }
 }

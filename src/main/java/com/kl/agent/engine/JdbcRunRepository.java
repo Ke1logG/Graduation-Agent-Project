@@ -28,6 +28,13 @@ public final class JdbcRunRepository implements RunRepository {
             VALUES (?, ?, ?, 'LIVE', ?, ?, ?)
             """;
 
+    private static final String MARK_EXECUTING = """
+            UPDATE workflow_run
+            SET status = 'EXECUTING',
+                plan_json = ?
+            WHERE run_id = ?
+            """;
+
     private static final String INSERT_STEP = """
             INSERT INTO step_run
                 (run_id, step_id, seq, tool_name, args_json, depends_on_json,
@@ -88,6 +95,20 @@ public final class JdbcRunRepository implements RunRepository {
                 .param(run.status().name())
                 .param(toJson(run.plan()))
                 .update();
+    }
+
+    @Override
+    public void markExecuting(String runId, PlanSpec plan) {
+        if (plan == null) {
+            throw new IllegalArgumentException("plan 不能为空");
+        }
+        int updated = jdbcClient.sql(MARK_EXECUTING)
+                .param(toJson(plan))
+                .param(runId)
+                .update();
+        if (updated == 0) {
+            throw new IllegalArgumentException("run 不存在: " + runId);
+        }
     }
 
     @Override

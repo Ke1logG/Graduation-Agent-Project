@@ -15,6 +15,8 @@ import com.kl.agent.plan.StepSpec;
 final class InMemoryRunRepository implements RunRepository {
 
     private RunStart start;
+    private PlanSpec plan;
+    private RunStatus status;
     private final Map<String, StepResult> results = new LinkedHashMap<>();
     private RunStatus finalStatus;
     private Object finalOutput;
@@ -25,7 +27,21 @@ final class InMemoryRunRepository implements RunRepository {
     @Override
     public void createRun(RunStart run) {
         this.start = run;
+        this.plan = run.plan();
+        this.status = run.status();
         this.createdAt = LocalDateTime.now();
+    }
+
+    @Override
+    public void markExecuting(String runId, PlanSpec plan) {
+        if (start == null) {
+            throw new IllegalStateException("run 尚未创建");
+        }
+        if (plan == null) {
+            throw new IllegalArgumentException("plan 不能为空");
+        }
+        this.plan = plan;
+        this.status = RunStatus.EXECUTING;
     }
 
     @Override
@@ -57,17 +73,19 @@ final class InMemoryRunRepository implements RunRepository {
             return Optional.empty();
         }
 
-        List<StepTrace> steps = start.plan().steps().stream()
-                .map(this::toTrace)
-                .toList();
+        List<StepTrace> steps = plan == null
+                ? List.of()
+                : plan.steps().stream()
+                        .map(this::toTrace)
+                        .toList();
 
         return Optional.of(new RunDetail(
                 start.runId(),
                 start.traceId(),
                 start.prompt(),
                 start.plannerMode(),
-                finalStatus == null ? start.status() : finalStatus,
-                start.plan(),
+                finalStatus == null ? status : finalStatus,
+                plan,
                 finalOutput,
                 errorMessage,
                 createdAt,

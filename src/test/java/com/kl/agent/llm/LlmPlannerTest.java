@@ -98,6 +98,10 @@ class LlmPlannerTest {
         assertThat(result.response().model()).isEqualTo("qwen3.8-flash");
         assertThat(result.response().promptTokens()).isEqualTo(660);
         assertThat(result.response().completionTokens()).isEqualTo(524);
+        assertThat(result.requestText())
+                .contains("system:")
+                .contains("search_anime")
+                .contains("Find the score of Sousou no Frieren");
     }
 
     private String read(String fixture) {

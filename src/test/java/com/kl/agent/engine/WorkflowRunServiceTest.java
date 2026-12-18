@@ -9,6 +9,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import org.junit.jupiter.api.Test;
 
+import com.kl.agent.llm.LlmClientException;
+import com.kl.agent.llm.LlmResponse;
+import com.kl.agent.llm.Planner;
+import com.kl.agent.llm.PlanningResult;
 import com.kl.agent.plan.PlanSpec;
 import com.kl.agent.plan.PlanValidator;
 import com.kl.agent.plan.StepSpec;
@@ -137,6 +141,11 @@ class WorkflowRunServiceTest {
             }
 
             @Override
+            public void markExecuting(String runId, PlanSpec plan) {
+                delegate.markExecuting(runId, plan);
+            }
+
+            @Override
             public void insertPlanSteps(String runId, PlanSpec plan) {
                 delegate.insertPlanSteps(runId, plan);
             }
@@ -162,13 +171,9 @@ class WorkflowRunServiceTest {
             }
         };
 
-        StepRunner stepRunner = new StepRunner(
-                new ToolRegistry(new CalculatorTool()),
-                new ToolInvoker(Duration.ofSeconds(5)));
-        WorkflowRunService service = new WorkflowRunService(
-                failingOnce,
-                new PlanValidator(new DefaultToolCatalog()),
-                new ParallelExecutor(stepRunner, 2));
+        WorkflowRunService service = service(
+                failingOnce, new InMemoryLlmCallRepository(), unusedPlanner(),
+                new CalculatorTool());
         PlanSpec plan = new PlanSpec("persist failure", List.of(
                 new StepSpec("s1", "calculator",
                         Map.of("expression", "1 + 1"), List.of()),
@@ -184,16 +189,153 @@ class WorkflowRunServiceTest {
                 .containsOnly(StepRunStatus.SKIPPED);
     }
 
+    /**
+     * 测试7：由 goal 规划成功时创建 PLANNING run、写 llm_call，再执行并落库步骤
+     */
+    @Test
+    void plansFromGoalExecutesAndRecordsLlmCall() {
+        InMemoryRunRepository repository = new InMemoryRunRepository();
+        InMemoryLlmCallRepository llmCalls = new InMemoryLlmCallRepository();
+        PlanSpec plan = new PlanSpec("calculate from llm", List.of(
+                new StepSpec("s1", "calculator",
+                        Map.of("expression", "2 + 3"), List.of())));
+        LlmResponse response = new LlmResponse(
+                "{\"goal\":\"calculate from llm\",\"steps\":[]}", "qwen3.8-flash", 100, 20);
+        Planner planner = goal -> new PlanningResult(
+                plan, response, "system:\nS\n\nuser:\n" + goal);
+        WorkflowRunService service = service(
+                repository, llmCalls, planner, new CalculatorTool());
+
+        RunDetail detail = service.executeFromGoal("calculate 2 + 3");
+
+        assertThat(detail.status()).isEqualTo(RunStatus.SUCCEEDED);
+        assertThat(detail.plan()).isSameAs(plan);
+        assertThat(detail.steps())
+                .extracting(StepTrace::status)
+                .containsExactly(StepRunStatus.SUCCEEDED);
+        assertThat(repository.start().plannerMode()).isEqualTo("LLM");
+        assertThat(repository.start().status()).isEqualTo(RunStatus.PLANNING);
+
+        List<LlmCall> calls = llmCalls.findByRunId(detail.runId());
+        assertThat(calls).hasSize(1);
+        LlmCall call = calls.get(0);
+        assertThat(call.callSeq()).isEqualTo(1);
+        assertThat(call.purpose()).isEqualTo(LlmCallPurpose.PLAN);
+        assertThat(call.status()).isEqualTo("SUCCEEDED");
+        assertThat(call.requestText()).contains("system:").contains("calculate 2 + 3");
+        assertThat(call.rawResponse()).isEqualTo(response.text());
+        assertThat(call.model()).isEqualTo("qwen3.8-flash");
+        assertThat(call.promptTokens()).isEqualTo(100);
+        assertThat(call.completionTokens()).isEqualTo(20);
+        assertThat(call.errorClass()).isNull();
+        assertThat(call.latencyMs()).isGreaterThanOrEqualTo(0);
+    }
+
+    /**
+     * 测试8：模型调用抛异常时记录失败 llm_call，run 收口为 FAILED 且不创建步骤
+     */
+    @Test
+    void recordsFailedLlmCallWhenPlannerThrows() {
+        InMemoryRunRepository repository = new InMemoryRunRepository();
+        InMemoryLlmCallRepository llmCalls = new InMemoryLlmCallRepository();
+        Planner planner = goal -> {
+            throw new LlmClientException("network down");
+        };
+        WorkflowRunService service = service(
+                repository, llmCalls, planner, new CalculatorTool());
+
+        RunDetail detail = service.executeFromGoal("find anime");
+
+        assertThat(detail.status()).isEqualTo(RunStatus.FAILED);
+        assertThat(detail.errorMessage()).contains("network down");
+        assertThat(detail.plan()).isNull();
+        assertThat(detail.steps()).isEmpty();
+        assertThat(repository.results()).isEmpty();
+
+        List<LlmCall> calls = llmCalls.findByRunId(detail.runId());
+        assertThat(calls).hasSize(1);
+        LlmCall call = calls.get(0);
+        assertThat(call.status()).isEqualTo("FAILED");
+        assertThat(call.errorClass()).isEqualTo("LLM_CLIENT_ERROR");
+        assertThat(call.errorMessage()).contains("network down");
+        assertThat(call.rawResponse()).isNull();
+        assertThat(call.model()).isNull();
+    }
+
+    /**
+     * 测试9：模型给出非法计划时，保留成功的 llm_call，run 失败且不创建步骤
+     */
+    @Test
+    void failsRunWhenGeneratedPlanIsInvalid() {
+        InMemoryRunRepository repository = new InMemoryRunRepository();
+        InMemoryLlmCallRepository llmCalls = new InMemoryLlmCallRepository();
+        PlanSpec invalidPlan = new PlanSpec("bad plan", List.of(
+                new StepSpec("s1", "missing", Map.of(), List.of())));
+        Planner planner = goal -> new PlanningResult(
+                invalidPlan,
+                new LlmResponse("{}", "fake-model", 10, 2),
+                "request");
+        WorkflowRunService service = service(
+                repository, llmCalls, planner, new CalculatorTool());
+
+        RunDetail detail = service.executeFromGoal("bad goal");
+
+        assertThat(detail.status()).isEqualTo(RunStatus.FAILED);
+        assertThat(detail.errorMessage()).contains("未注册的工具");
+        assertThat(detail.plan()).isNull();
+        assertThat(detail.steps()).isEmpty();
+        assertThat(repository.results()).isEmpty();
+
+        List<LlmCall> calls = llmCalls.findByRunId(detail.runId());
+        assertThat(calls).hasSize(1);
+        assertThat(calls.get(0).status()).isEqualTo("SUCCEEDED");
+        assertThat(calls.get(0).purpose()).isEqualTo(LlmCallPurpose.PLAN);
+        assertThat(calls.get(0).requestText()).isEqualTo("request");
+    }
+
+    /**
+     * 测试10：空 goal 直接拒绝，不创建 run 也不记录 llm_call
+     */
+    @Test
+    void rejectsBlankGoalWithoutCreatingRun() {
+        InMemoryRunRepository repository = new InMemoryRunRepository();
+        InMemoryLlmCallRepository llmCalls = new InMemoryLlmCallRepository();
+        WorkflowRunService service = service(
+                repository, llmCalls, unusedPlanner(), new CalculatorTool());
+
+        assertThatThrownBy(() -> service.executeFromGoal("  "))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("goal");
+
+        assertThat(repository.start()).isNull();
+        assertThat(llmCalls.all()).isEmpty();
+    }
+
     private TestContext context(Tool... tools) {
         InMemoryRunRepository repository = new InMemoryRunRepository();
+        InMemoryLlmCallRepository llmCalls = new InMemoryLlmCallRepository();
+        return new TestContext(
+                service(repository, llmCalls, unusedPlanner(), tools),
+                repository);
+    }
+
+    private WorkflowRunService service(RunRepository repository,
+                                       InMemoryLlmCallRepository llmCalls,
+                                       Planner planner,
+                                       Tool... tools) {
         PlanValidator validator = new PlanValidator(new DefaultToolCatalog());
         StepRunner stepRunner = new StepRunner(
                 new ToolRegistry(tools),
                 new ToolInvoker(Duration.ofSeconds(5)));
         ParallelExecutor executor = new ParallelExecutor(stepRunner, 2);
-        return new TestContext(
-                new WorkflowRunService(repository, validator, executor),
-                repository);
+        return new WorkflowRunService(
+                repository, validator, executor, planner, llmCalls);
+    }
+
+    private Planner unusedPlanner() {
+        return goal -> {
+            throw new IllegalStateException("scripted 路径不应调用 planner");
+        };
     }
 
     private record TestContext(WorkflowRunService service,

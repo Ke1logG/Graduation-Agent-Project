@@ -41,6 +41,18 @@ public class RunController {
     }
 
     /**
+     * 只提交任务目标：先由 LLM 生成计划，再校验并同步执行。
+     */
+    @PostMapping("/from-goal")
+    public ResponseEntity<CreateRunResponse> createFromGoal(
+            @Valid @RequestBody CreateGoalRunRequest request) {
+        RunDetail detail = runService.executeFromGoal(request.goal());
+        return ResponseEntity
+                .created(URI.create("/api/runs/" + detail.runId()))
+                .body(new CreateRunResponse(detail.runId(), detail.status()));
+    }
+
+    /**
      * 查询运行详情；不存在时返回 404。
      */
     @GetMapping("/{runId}")
