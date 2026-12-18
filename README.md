@@ -4,7 +4,7 @@
 
 本项目旨在做一个适配多领域的具备故障处理与步骤追溯功能的工作流引擎（agent）：LLM 思考并选择，组合工具，输出结构性分步计划，引擎负责校验、按 DAG 执行、持久化步骤状态、处理故障，并记录可追踪/可回放的数据。本项目以动漫检索场景为主要示例。
 
-**当前状态（2026-12-17）：** P0 与 P1 已完成，范围已按《项目优化建议》收紧。已完成依赖与配置、MySQL 数据导入与校验、11 张表（5 张动漫 + 6 张编排）、`PlanSpec` / `StepSpec`、G1 LLM 冒烟测试、`PlanParser` / `PlanValidator`（L0–L3）、`ScriptedPlanner`、`Tool` / `ToolRegistry`、顺序与并行执行器、`$sN` 引用解析、`LlmClient` / `LlmPlanner`、8 个真实工具、`RunRepository` / `JdbcRunRepository`、`WorkflowRunService` 执行落库和 `RunController` REST 接口。P1-5 集成验收已完成：20 个脚本计划端到端、15 个非法计划 100% 拒绝且 0 次工具调用、`file_reader` 路径白名单通过；全量常规测试 192 个（0 失败），MySQL 集成测试 8 个类共 49 个用例（本轮新增 `JdbcLlmCallRepositoryIntegrationTest` 2/2 通过）。P2-0 的 5 个契约问题已修复（2026-12-16）；P2-1 已完成：配置键核对（无需修改）、提示词输出契约与路径示例、`extractJson` 括号配平、`PlanningResult` 元数据、`llm_call` 持久化（2026-12-17）。下一步 P2-1 剩余：LLM 规划接入运行链路、只读静态详情页、G2 验收（目标 2026-12-18）。
+**当前状态（2026-12-18）：** P0 与 P1 已完成，P2-1 完成并**通过 G2 真实端到端验收**：真实 LLM 计划 → 校验 → DAG 执行 → `workflow_run` / `step_run` / `llm_call` 落库 → 只读静态详情页可看（2026-12-18）。已完成依赖与配置、MySQL 数据导入与校验、11 张表（5 张动漫 + 6 张编排）、`PlanSpec` / `StepSpec`、G1 LLM 冒烟测试、`PlanParser` / `PlanValidator`（L0–L3）、`ScriptedPlanner`、`Tool` / `ToolRegistry`、顺序与并行执行器、`$sN` 引用解析、`LlmClient` / `LlmPlanner` / `PlanningResult`、8 个真实工具、`RunRepository` / `JdbcRunRepository`、`WorkflowRunService` 执行落库、`LlmCallRepository` / `JdbcLlmCallRepository`、`RunController` REST（含 `POST /api/runs/from-goal`）和只读详情页 `src/main/resources/static/index.html`。P1-5 集成验收已完成：20 个脚本计划端到端、15 个非法计划 100% 拒绝且 0 次工具调用、`file_reader` 路径白名单通过；全量常规测试 200 个（149 通过、51 跳过、0 失败），MySQL 集成测试 8 个类共 50 个用例通过。下一步 P2-2：最多 1 次轻量修复重试、R2 录制回放、token/成本计量、首次计划合法率统计。
 
 ### 范围与交付优先级（2026-12-16 收紧）
 
@@ -53,7 +53,8 @@
 | P1-5c：路径白名单与集成回归 | ✅ 2026-12-09 |
 | P2-0：5 个契约问题修复（重复依赖、L3 路径引用/读写白名单、`file_reader` 返回结构、`rank_anime` 空列表、`plan` 可为空） | ✅ 2026-12-16 |
 | P2-1a：配置核对、提示词输出契约、`extractJson` 括号配平、`PlanningResult` 元数据、`llm_call` 持久化 | ✅ 2026-12-17 |
-| P2-1b：LLM 规划接入运行链路、只读详情页、G2 验收 | ⏳ |
+| P2-1b：LLM 规划接入运行链路、只读详情页、G2 验收 | ✅ 2026-12-18 |
+| P2-2：轻量修复重试、R2 录制回放、token/成本计量、首次计划合法率 | ⏳ |
 | P3 / G3：`writer` 崩溃窗口恢复、`tool_invocation` 幂等、`halt(137)` 续跑 | ⏳ |
 | P5：12–20 个代表性任务对照评测 + R2 离线回放 | ⏳ |
 | Future Work：澄清、四动作修复、熔断、Saga、R1、48 题全矩阵 | ⏸ 暂不实现 |
@@ -311,7 +312,12 @@ mvn spring-boot:run
 >
 > `LlmSmokeTest` 会加载完整 Spring 上下文，跑之前先启动 MySQL80 服务。
 
-当前应用提供 `POST /api/runs`（提交 goal + plan 并同步执行）和 `GET /api/runs/{runId}`（查询运行详情）。启动前先启动 MySQL80。
+当前应用提供：
+
+- `POST /api/runs`：提交 `goal + plan` 并同步执行（脚本/固定计划）
+- `POST /api/runs/from-goal`：只提交 `goal`，由真实 LLM 生成计划、校验并同步执行，同时写入 `llm_call`
+- `GET /api/runs/{runId}`：查询运行详情
+- 只读静态详情页：`http://localhost:8080/`（输入 runId 或 `/?runId=xxx`）
 
 ### 本地配置
 
